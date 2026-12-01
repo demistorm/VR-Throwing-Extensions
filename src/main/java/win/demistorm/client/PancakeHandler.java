@@ -28,22 +28,25 @@ public class PancakeHandler {
     // Hold states
     private enum Mode { NONE, CHARGE, CATCH_HOLD }
 
-    private static Mode mode = Mode.NONE;                      // Current hold state
-    private static int ticksHeld = 0;                          // Drop key hold length
-    private static boolean catchActive = false;                // Catching a projectile right now
+    private static Mode mode = Mode.NONE;                          // Current hold state
+    private static int ticksHeld = 0;                              // Drop key hold length
+    private static boolean catchActive = false;                    // Catching a projectile right now
     private static ThrownProjectileEntity targetProjectile = null; // Projectile being caught
-    private static int catchTicksHeld = 0;                     // Catch hold length
+    private static int catchTicksHeld = 0;                         // Catch hold length
 
     // Tunables
-    static final double weakCursorSpeed      = 2.5;  // Degrees per tick, below this a throw cancels
-    static final double strongCursorSpeed    = 24.0; // Degrees per tick to count as maxThrowSpeed
-    static final double minThrowSpeed        = 0.6;  // Blocks per tick at weakCursorSpeed
-    static final double maxThrowSpeed        = 1.8;  // Blocks per tick at strongCursorSpeed
-    static final int    holdThresholdTicks     = 4;    // Hold length separating taps from throws
-    static final int    maxCameraLookbackTicks = 6;    // Camera window for throw power
-    private static final double originForwardOffset    = 0.3;  // Spawn distance in front of the eyes
+    static final double weakCursorSpeed      = 2.5;   // Degrees per tick, below this a throw cancels
+    static final double strongCursorSpeed    = 24.0;  // Degrees per tick to count as maxThrowSpeed
+    static final double minThrowSpeed        = 0.6;   // Blocks per tick at weakCursorSpeed
+    static final double maxThrowSpeed        = 1.8;   // Blocks per tick at strongCursorSpeed
+    static final int    holdThresholdTicks     = 4;   // Hold length separating taps from throws
+    static final int    maxCameraLookbackTicks = 6;   // Camera window for throw power
+    static final int    stackCtrlWindowTicks   = 3;   // Ctrl within this many ticks of release throws the stack
+    private static final double originForwardOffset    = 0.3;  // Spawn distance in front of player view
 
-    // Camera rotation history only (strafing never adds power)
+    private static int ctrlTicksAgo = stackCtrlWindowTicks;    // Ticks since ctrl was last seen down
+
+    // Camera rotation history only
     private static final int RING_SIZE = 8;
     private static final float[] yawRing = new float[RING_SIZE];
     private static final float[] pitchRing = new float[RING_SIZE];
@@ -79,21 +82,25 @@ public class PancakeHandler {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
 
-        if (player != null) sampleCamera(player);
+        // Disable in VR
+        if (player == null || VRAbstraction.isVRActive()) {
+            if (mode != Mode.NONE) resetState();
+            ctrlTicksAgo = stackCtrlWindowTicks;
+            return;
+        }
+
+        sampleCamera(player);
+        // Ctrl window for flatscreen stack throws
+        ctrlTicksAgo = mc.hasControlDown() ? 0 : Math.min(ctrlTicksAgo + 1, stackCtrlWindowTicks);
 
         if (mode == Mode.NONE) {
             ThrowCancels.setPancake(false, false);
             return;
         }
 
-        // Hold cancels when the gates break
-        if (player == null || VRAbstraction.isVRActive()) {
-            resetState();
-            return;
-        }
         if (mc.screen != null) {
             if (catchActive) cancelCatch();
-            // Swallow clicks queued behind the screen
+            // Consume clicks queued behind the screen
             while (mc.options.keyDrop.consumeClick()) { }
             resetState();
             return;
@@ -104,7 +111,7 @@ public class PancakeHandler {
         if (mode == Mode.CHARGE) {
             ThrowCancels.setPancake(true, true);
             if (!dropDown) {
-                resolveCharge(player, mc.hasControlDown());
+                resolveCharge(player, mc.hasControlDown() || ctrlTicksAgo < stackCtrlWindowTicks);
             } else {
                 ticksHeld++;
             }
