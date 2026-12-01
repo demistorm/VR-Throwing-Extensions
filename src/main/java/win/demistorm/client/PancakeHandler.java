@@ -35,11 +35,12 @@ public class PancakeHandler {
     private static int catchTicksHeld = 0;                     // Catch hold length
 
     // Tunables
-    private static final double cameraVelMultiplier    = 0.08; // Degrees per tick into blocks per tick
-    private static final int    holdThresholdTicks     = 4;    // Hold length separating taps from throws
-    private static final int    maxCameraLookbackTicks = 6;    // Camera window for throw power
-    private static final double cameraTurnThreshold    = 3.0;  // Min degrees per tick or the throw cancels
-    private static final double maxThrowSpeed          = 3.0;  // Speed cap (arms have one and mice do not)
+    static final double weakCursorSpeed      = 2.5;  // Degrees per tick, below this a throw cancels
+    static final double strongCursorSpeed    = 24.0; // Degrees per tick to count as maxThrowSpeed
+    static final double minThrowSpeed        = 0.6;  // Blocks per tick at weakCursorSpeed
+    static final double maxThrowSpeed        = 1.8;  // Blocks per tick at strongCursorSpeed
+    static final int    holdThresholdTicks     = 4;    // Hold length separating taps from throws
+    static final int    maxCameraLookbackTicks = 6;    // Camera window for throw power
     private static final double originForwardOffset    = 0.3;  // Spawn distance in front of the eyes
 
     // Camera rotation history only (strafing never adds power)
@@ -113,6 +114,36 @@ public class PancakeHandler {
         }
     }
 
+    // Charge readouts for the charge line
+    static boolean isCharging() {
+        return mode == Mode.CHARGE;
+    }
+
+    static int chargeTicks() {
+        return ticksHeld;
+    }
+
+    static double previewPower() {
+        return powerForCursorSpeed(cameraAngularSpeed(maxCameraLookbackTicks));
+    }
+
+    // Throw speed curve (proportional below the minimum then a ramp)
+    static double powerForCursorSpeed(double cursorSpeed) {
+        if (cursorSpeed <= weakCursorSpeed) {
+            return minThrowSpeed * (cursorSpeed / weakCursorSpeed);
+        }
+        if (cursorSpeed >= strongCursorSpeed) {
+            return maxThrowSpeed;
+        }
+        double t = (cursorSpeed - weakCursorSpeed) / (strongCursorSpeed - weakCursorSpeed);
+        return minThrowSpeed + t * t * (maxThrowSpeed - minThrowSpeed);
+    }
+
+    // Effects charge line style
+    static boolean previewWouldThrow() {
+        return cameraAngularSpeed(maxCameraLookbackTicks) >= weakCursorSpeed;
+    }
+
     // Press edge of the drop key
     private static void startHold(LocalPlayer player) {
         if (player.getMainHandItem().isEmpty()) {
@@ -148,14 +179,14 @@ public class PancakeHandler {
     // Flick powered throw
     private static void tryThrow(LocalPlayer player, boolean ctrlHeld) {
         double angSpeed = cameraAngularSpeed(maxCameraLookbackTicks);
-        if (angSpeed < cameraTurnThreshold) {
+        if (angSpeed < weakCursorSpeed) {
             log.debug("[Pancake Throw] Canceled, camera too slow ({}/tick)", angSpeed);
             return;
         }
 
         // Look direction at release
         Vec3 dir = lookVector(0);
-        double speed = Math.min(angSpeed * cameraVelMultiplier, maxThrowSpeed);
+        double speed = powerForCursorSpeed(angSpeed);
         Vec3 velocity = dir.scale(speed);
         Vec3 origin = player.getEyePosition().add(dir.scale(originForwardOffset));
         Vec3 assisted = AimHelper.applyAimAssist(player, origin, velocity);

@@ -119,6 +119,14 @@ stonecutter {
         replace ".drawString(", ".text("
     }
 
+    // Charge line files use GuiGraphics uniformly
+    replacements.regex(current.parsed >= "26") {
+        include "**/ChargeLineRenderer.java"
+        include "**/ChargeLineMixin.java"
+        replace '\\bGuiGraphics\\b', 'GuiGraphicsExtractor',
+                'GuiGraphicsExtractor', 'GuiGraphics'
+    }
+
     // Light coordinate helper moved classes
     replacements.string(current.parsed >= "26") {
         replace "import net.minecraft.client.renderer.LevelRenderer;", "import net.minecraft.util.LightCoordsUtil;"

@@ -13,6 +13,7 @@ public final class ClientOnlyConfig {
 
     public static final class Data {
         public boolean bloodEffect = true; // Blood particles on by default
+        public boolean showPancakeCharge = true; // Charge line on by default
     }
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -25,6 +26,7 @@ public final class ClientOnlyConfig {
         Data d = read();
         write(d);
         ACTIVE.bloodEffect = d.bloodEffect;
+        ACTIVE.showPancakeCharge = d.showPancakeCharge;
         VRThrowingExtensions.log.info("[Config] Blood effect setting loaded: {}", ACTIVE.bloodEffect ? "ENABLED" : "DISABLED");
     }
 

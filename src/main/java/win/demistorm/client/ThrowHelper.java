@@ -67,10 +67,9 @@ public class ThrowHelper {
     private static final double minThrowDistance        = 0.08; // Min arm movement to activate throw
     private static final int    maxPoseHistoryTicks     = 6;    // How many ticks to look back for velocity
     private static final double speedThreshold          = 0.10; // How fast you can move your arm before canceling block breaking
-    private static final double throwVelocityThreshold  = 0.06; // Min velocity to activate throw
 
     // Velocity multiplier curve tunables
-    private static final double weakVelThreshold = 0.06;        // Vel around this will be considered "weak"
+    private static final double weakVelThreshold = 0.06;        // Vel around this will be considered "weak" (below will not throw)
     private static final double strongVelThreshold = 0.30;      // Vel around this will be considered "strong"
     private static final double weakMultiplier = 3.5;           // Multiplier for weak throws
     private static final double strongMultiplier = 8.0;         // Multiplier for strong throws
@@ -299,7 +298,7 @@ public class ThrowHelper {
                             if (relativeVel != null) {
                                 double velLength = relativeVel.length();
 
-                                if (velLength >= throwVelocityThreshold) {
+                                if (velLength >= weakVelThreshold) {
                                     // Get world space origin for the throw (where projectile spawns)
                                     Vec3 origin = historicalHandPosition(history, hand);
                                     double dynamicMultiplier = calculateVelocityMultiplier(velLength);
