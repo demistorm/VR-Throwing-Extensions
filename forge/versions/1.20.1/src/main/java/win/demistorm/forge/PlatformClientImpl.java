@@ -4,15 +4,23 @@ import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import win.demistorm.VRThrowingExtensions;
 import win.demistorm.ConfigHelper;
+import win.demistorm.client.ChargeLineRenderer;
 
 // Forge client input event handlers
 @Mod.EventBusSubscriber(modid = "vr_throwing_extensions", value = Dist.CLIENT)
 public class PlatformClientImpl {
+
+    // ForgeGui replaces Gui.render so the mixin path never fires on Forge without this
+    @SubscribeEvent
+    public static void onRenderGuiPost(RenderGuiEvent.Post event) {
+        ChargeLineRenderer.render(event.getGuiGraphics());
+    }
 
     // Cancel interactions at the input level (before they become interaction events)
     // This properly prevents packets from being sent to the server in multiplayer
