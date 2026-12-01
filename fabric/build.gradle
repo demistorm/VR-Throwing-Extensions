@@ -114,12 +114,13 @@ dependencies {
     }
 
     // Vivecraft bundles these inside its jar, loom dev runs do not expand jar-in-jar entries
-    implementation "com.electronwill.night-config:core:3.6.6"
-    implementation "com.electronwill.night-config:toml:3.6.6"
-    implementation "org.lwjgl:lwjgl-openvr:3.3.3"
-    implementation "org.lwjgl:lwjgl-openvr:3.3.3:natives-linux"
-    implementation "org.lwjgl:lwjgl-openvr:3.3.3:natives-windows"
-    implementation "org.lwjgl:lwjgl-openvr:3.3.3:natives-macos"
+    // Vivecraft bundles these inside its jar, loom dev runs do not expand jar-in-jar entries
+    implementation("com.electronwill.night-config:core:3.6.6")
+    implementation("com.electronwill.night-config:toml:3.6.6")
+    implementation("org.lwjgl:lwjgl-openvr:3.3.3") { transitive = false }
+    implementation("org.lwjgl:lwjgl-openvr:3.3.3:natives-linux") { transitive = false }
+    implementation("org.lwjgl:lwjgl-openvr:3.3.3:natives-windows") { transitive = false }
+    implementation("org.lwjgl:lwjgl-openvr:3.3.3:natives-macos") { transitive = false }
 
     // Include the common module with all shared VR logic
     if (noRemap) {
