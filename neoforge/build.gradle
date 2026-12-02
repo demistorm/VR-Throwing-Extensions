@@ -12,6 +12,10 @@ def nodeProp = { String key ->
 }
 def noRemap = nodeProp("no_remap").toBoolean()
 def javaVersion = Integer.parseInt(nodeProp("java_version"))
+// VR backend for dev runs (picked by marker task ("runClient visor") or -Pvr=visor)
+def vrBackend = gradle.startParameter.taskNames.any { it == 'visor' || it.endsWith(':visor') } ? 'visor'
+        : gradle.startParameter.taskNames.any { it == 'none' || it.endsWith(':none') } ? 'none'
+        : (findProperty('vr') ?: 'vivecraft').toString()
 // Minecraft dependency range for neoforge.mods.toml, remap era pins the exact version
 def minecraftDep = noRemap ? "[${project.name},)" : "[${project.name}]"
 def commonProject = rootProject.findProject(":${project.name}")
@@ -109,13 +113,23 @@ dependencies {
 
     def fabricLoader = "net.fabricmc:fabric-loader:${nodeProp('fabric_loader_version')}"
     def vivecraft = "maven.modrinth:vivecraft:${nodeProp('vivecraft_mc')}-${nodeProp('vivecraft_version')}-neoforge"
+    def visor = "maven.modrinth:visor:${nodeProp('visor_version')}-neoforge"
 
     if (noRemap) {
         implementation fabricLoader
-        implementation vivecraft
+        compileOnly vivecraft
+        compileOnly visor
     } else {
         modImplementation fabricLoader
+        compileOnly vivecraft
+        modCompileOnly visor
+    }
+
+    // VR backend for the dev classpath
+    if (vrBackend == 'vivecraft') {
         implementation vivecraft
+    } else if (vrBackend == 'visor') {
+        implementation visor
     }
 
     // Include the common module with all shared VR logic

@@ -11,6 +11,10 @@ def nodeProp = { String key ->
     (project.findProperty(key) ?: commonNodeProps.getProperty(key) ?: "").toString()
 }
 def javaVersion = Integer.parseInt(nodeProp("java_version"))
+// VR backend for dev runs (picked by marker task ("runClient visor") or -Pvr=visor)
+def vrBackend = gradle.startParameter.taskNames.any { it == 'visor' || it.endsWith(':visor') } ? 'visor'
+        : gradle.startParameter.taskNames.any { it == 'none' || it.endsWith(':none') } ? 'none'
+        : (findProperty('vr') ?: 'vivecraft').toString()
 def commonProject = rootProject.findProject(":${project.name}")
 
 apply plugin: "dev.architectury.loom"
@@ -100,7 +104,18 @@ dependencies {
     forge "net.minecraftforge:forge:${nodeProp('forge_version')}"
 
     modImplementation "net.fabricmc:fabric-loader:${nodeProp('fabric_loader_version')}"
-    modApi "maven.modrinth:vivecraft:${nodeProp('vivecraft_mc')}-${nodeProp('vivecraft_version')}-forge"
+    def vivecraft = "maven.modrinth:vivecraft:${nodeProp('vivecraft_mc')}-${nodeProp('vivecraft_version')}-forge"
+    def visor = "maven.modrinth:visor:${nodeProp('visor_version')}-forge"
+
+    modCompileOnly vivecraft
+    modCompileOnly visor
+
+    // VR backend for the dev classpath
+    if (vrBackend == 'vivecraft') {
+        modLocalRuntime vivecraft
+    } else if (vrBackend == 'visor') {
+        modLocalRuntime visor
+    }
 
     common(project(path: commonProject.path, configuration: "namedElements")) { transitive = false }
     shadowCommon(project(path: commonProject.path, configuration: "transformProductionForge")) { transitive = false }

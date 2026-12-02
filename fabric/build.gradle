@@ -11,6 +11,10 @@ def nodeProp = { String key ->
 }
 def noRemap = nodeProp("no_remap").toBoolean()
 def javaVersion = Integer.parseInt(nodeProp("java_version"))
+// VR backend for dev runs (picked by marker task ("runClient visor") or -Pvr=visor)
+def vrBackend = gradle.startParameter.taskNames.any { it == 'visor' || it.endsWith(':visor') } ? 'visor'
+        : gradle.startParameter.taskNames.any { it == 'none' || it.endsWith(':none') } ? 'none'
+        : (findProperty('vr') ?: 'vivecraft').toString()
 // Minecraft dependency for fabric.mod.json, remap era pins the exact version
 def minecraftDep = noRemap ? ">=${project.name}" : project.name
 // The common node for this Minecraft version lives directly under the root
@@ -92,17 +96,20 @@ dependencies {
     def fabricLoader = "net.fabricmc:fabric-loader:${nodeProp('fabric_loader_version')}"
     def fabricApi = "net.fabricmc.fabric-api:fabric-api:${nodeProp('fabric_api_version')}"
     def vivecraft = "maven.modrinth:vivecraft:${nodeProp('vivecraft_mc')}-${nodeProp('vivecraft_version')}-fabric"
+    def visor = "maven.modrinth:visor:${nodeProp('visor_version')}-fabric"
     def modmenu = "com.terraformersmc:modmenu:${nodeProp('modmenu_version')}"
 
     if (noRemap) {
         implementation fabricLoader
         api fabricApi
-        implementation vivecraft
+        compileOnly vivecraft
+        compileOnly visor
         compileOnly modmenu
     } else {
         modImplementation fabricLoader
         modApi fabricApi
-        modApi vivecraft
+        modCompileOnly vivecraft
+        modCompileOnly visor
         modCompileOnly modmenu
     }
 
@@ -113,14 +120,33 @@ dependencies {
         modLocalRuntime modmenu
     }
 
-    // Vivecraft bundles these inside its jar, loom dev runs do not expand jar-in-jar entries
-    // Vivecraft bundles these inside its jar, loom dev runs do not expand jar-in-jar entries
-    implementation("com.electronwill.night-config:core:3.6.6")
-    implementation("com.electronwill.night-config:toml:3.6.6")
-    implementation("org.lwjgl:lwjgl-openvr:3.3.3") { transitive = false }
-    implementation("org.lwjgl:lwjgl-openvr:3.3.3:natives-linux") { transitive = false }
-    implementation("org.lwjgl:lwjgl-openvr:3.3.3:natives-windows") { transitive = false }
-    implementation("org.lwjgl:lwjgl-openvr:3.3.3:natives-macos") { transitive = false }
+    // VR backend for the dev classpath
+    if (vrBackend == 'vivecraft') {
+        if (noRemap) {
+            implementation vivecraft
+        } else {
+            modLocalRuntime vivecraft
+        }
+        // Vivecraft bundles these inside its jar, loom dev runs do not expand jar-in-jar entries
+        implementation("com.electronwill.night-config:core:3.6.6")
+        implementation("com.electronwill.night-config:toml:3.6.6")
+        implementation("org.lwjgl:lwjgl-openvr:3.3.3") { transitive = false }
+        implementation("org.lwjgl:lwjgl-openvr:3.3.3:natives-linux") { transitive = false }
+        implementation("org.lwjgl:lwjgl-openvr:3.3.3:natives-windows") { transitive = false }
+        implementation("org.lwjgl:lwjgl-openvr:3.3.3:natives-macos") { transitive = false }
+    } else if (vrBackend == 'visor') {
+        if (noRemap) {
+            implementation visor
+        } else {
+            modLocalRuntime visor
+        }
+        // Visor's runtime requirements
+        implementation("org.lwjgl:lwjgl-openxr:3.3.6") { transitive = false }
+        implementation("org.lwjgl:lwjgl-openxr:3.3.6:natives-linux") { transitive = false }
+        implementation("org.lwjgl:lwjgl-openxr:3.3.6:natives-linux-arm64") { transitive = false }
+        implementation("org.lwjgl:lwjgl-openxr:3.3.6:natives-windows") { transitive = false }
+        implementation("org.lwjgl:lwjgl-vulkan:3.3.6") { transitive = false }
+    }
 
     // Include the common module with all shared VR logic
     if (noRemap) {

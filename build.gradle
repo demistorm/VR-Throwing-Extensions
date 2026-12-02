@@ -74,13 +74,17 @@ dependencies {
     def fabricLoader = "net.fabricmc:fabric-loader:${nodeProp('fabric_loader_version')}"
     // Vivecraft dependency (the fabric build works for every loader, the API is the same)
     def vivecraft = "maven.modrinth:vivecraft:${nodeProp('vivecraft_mc')}-${nodeProp('vivecraft_version')}-fabric"
+    // Visor dependency
+    def visor = "maven.modrinth:visor:${nodeProp('visor_version')}-fabric"
 
     if (noRemap) {
         implementation fabricLoader
         compileOnly vivecraft
+        compileOnly visor
     } else {
         modImplementation fabricLoader
         modCompileOnly vivecraft
+        modCompileOnly visor
     }
 }
 

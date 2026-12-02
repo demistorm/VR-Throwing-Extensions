@@ -68,6 +68,15 @@ tasks.register("compileAll") {
     dependsOn compileTasks
 }
 
+tasks.register("visor") {
+    group = "dev runs"
+    description = "Marker that switches dev runs to the Visor backend"
+}
+tasks.register("none") {
+    group = "dev runs"
+    description = "Marker that switches dev runs to no VR backend"
+}
+
 // The architectury transformer keeps shared classpath state per daemon, concurrent transform
 // tasks of different version nodes mix eras and fail with TypeNotPresentException, chain them
 // (Every task must run after all earlier ones, ordering between neighbours alone does not
