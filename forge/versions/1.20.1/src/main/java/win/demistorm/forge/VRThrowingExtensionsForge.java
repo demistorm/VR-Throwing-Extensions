@@ -36,11 +36,12 @@ public class VRThrowingExtensionsForge {
     public VRThrowingExtensionsForge() {
         log.info("VR Throwing Extensions (FORGE) starting!");
 
-        // Check for Vivecraft (optional dependency)
-        if (win.demistorm.client.VivecraftGate.isVivecraftPresent()) {
-            log.info("Vivecraft detected! VR throwing enabled.");
+        // Check for VR backend (optional)
+        String backend = win.demistorm.client.VRAbstraction.backendName();
+        if (backend != null) {
+            log.info("{} detected! VR throwing enabled.", backend);
         } else {
-            log.info("Vivecraft not found, VR throwing disabled.");
+            log.info("No VR backend found, VR throwing disabled.");
         }
 
         // Initialize common systems FIRST

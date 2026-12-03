@@ -84,12 +84,13 @@ public class VRThrowingExtensionsClient {
 		log.info("Registering entity renderer for thrown projectile");
 	}
 
-	// Add tracker to Vivecraft system (only with Vivecraft)
+	// Register VR backend Tracker equivalent
 	private static void registerTracker() {
 		if (VRAbstraction.isVRAvailable()) {
 			VRAbstraction.registerThrowTracker();
+			log.info("{} detected! VR throwing enabled.", VRAbstraction.backendName());
 		} else {
-			log.info("Vivecraft not found, VR throwing disabled");
+			log.info("No VR backend found, VR throwing disabled.");
 		}
 	}
 

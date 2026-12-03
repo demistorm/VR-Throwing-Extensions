@@ -49,6 +49,13 @@ public class PlatformImpl {
         return FabricLoader.getInstance().isModLoaded(modId);
     }
 
+    // Own mod id (hyphenated here)
+    @SuppressWarnings("unused")
+    public static String getOwnModId() {
+        return FabricLoader.getInstance().isModLoaded("vr_throwing_extensions")
+                ? "vr_throwing_extensions" : "vr-throwing-extensions";
+    }
+
     // Get config directory
     @SuppressWarnings("unused")
     public static File getConfigFolder() {

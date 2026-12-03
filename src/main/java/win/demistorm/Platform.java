@@ -41,6 +41,12 @@ public class Platform {
         throw new RuntimeException("@ExpectPlatform should have replaced this");
     }
 
+    // Own mod id at runtime (fabric on 1.21.1 and 1.20.1 use hyphens and changing it now would break keybinds for players)
+    @ExpectPlatform
+    public static String getOwnModId() {
+        throw new RuntimeException("@ExpectPlatform should have replaced this");
+    }
+
     // Get the config folder for our mod
     @ExpectPlatform
     public static File getConfigFolder() {

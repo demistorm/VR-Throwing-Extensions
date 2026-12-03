@@ -106,6 +106,7 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${nodeProp('fabric_loader_version')}"
     def vivecraft = "maven.modrinth:vivecraft:${nodeProp('vivecraft_mc')}-${nodeProp('vivecraft_version')}-forge"
     def visor = "maven.modrinth:visor:${nodeProp('visor_version')}-forge"
+    def visorEssentials = "maven.modrinth:visoressentials:${nodeProp('visoressentials_version')}-forge"
 
     modCompileOnly vivecraft
     modCompileOnly visor
@@ -115,6 +116,7 @@ dependencies {
         modLocalRuntime vivecraft
     } else if (vrBackend == 'visor') {
         modLocalRuntime visor
+        modLocalRuntime visorEssentials
     }
 
     common(project(path: commonProject.path, configuration: "namedElements")) { transitive = false }

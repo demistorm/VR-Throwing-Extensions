@@ -97,6 +97,7 @@ dependencies {
     def fabricApi = "net.fabricmc.fabric-api:fabric-api:${nodeProp('fabric_api_version')}"
     def vivecraft = "maven.modrinth:vivecraft:${nodeProp('vivecraft_mc')}-${nodeProp('vivecraft_version')}-fabric"
     def visor = "maven.modrinth:visor:${nodeProp('visor_version')}-fabric"
+    def visorEssentials = "maven.modrinth:visoressentials:${nodeProp('visoressentials_version')}-fabric"
     def modmenu = "com.terraformersmc:modmenu:${nodeProp('modmenu_version')}"
 
     if (noRemap) {
@@ -137,8 +138,10 @@ dependencies {
     } else if (vrBackend == 'visor') {
         if (noRemap) {
             implementation visor
+            implementation visorEssentials
         } else {
             modLocalRuntime visor
+            modLocalRuntime visorEssentials
         }
         // Visor's runtime requirements
         implementation("org.lwjgl:lwjgl-openxr:3.3.6") { transitive = false }

@@ -155,6 +155,12 @@ public class ThrowableItemsScreen extends Screen {
         ProjectileEffect.setProjectileItemsList(projectileItems);
     }
 
+    // Esc returns without saving
+    @Override
+    public void onClose() {
+        client.setScreen(parent);
+    }
+
     @Override
     public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
         //? if <=1.20.1

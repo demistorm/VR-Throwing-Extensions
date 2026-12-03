@@ -50,6 +50,13 @@ public class PlatformImpl {
         return ModList.get().isLoaded(modId);
     }
 
+    // Own mod id (always underscored on Forge)
+    @SuppressWarnings("unused")
+    public static String getOwnModId() {
+        return ModList.get().isLoaded("vr_throwing_extensions")
+                ? "vr_throwing_extensions" : "vr-throwing-extensions";
+    }
+
     // Get config directory
     @SuppressWarnings("unused")
     public static File getConfigFolder() {

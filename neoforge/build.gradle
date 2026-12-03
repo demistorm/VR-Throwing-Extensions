@@ -114,6 +114,7 @@ dependencies {
     def fabricLoader = "net.fabricmc:fabric-loader:${nodeProp('fabric_loader_version')}"
     def vivecraft = "maven.modrinth:vivecraft:${nodeProp('vivecraft_mc')}-${nodeProp('vivecraft_version')}-neoforge"
     def visor = "maven.modrinth:visor:${nodeProp('visor_version')}-neoforge"
+    def visorEssentials = "maven.modrinth:visoressentials:${nodeProp('visoressentials_version')}-neoforge"
 
     if (noRemap) {
         implementation fabricLoader
@@ -130,6 +131,7 @@ dependencies {
         implementation vivecraft
     } else if (vrBackend == 'visor') {
         implementation visor
+        implementation visorEssentials
     }
 
     // Include the common module with all shared VR logic

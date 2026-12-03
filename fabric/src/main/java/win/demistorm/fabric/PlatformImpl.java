@@ -49,6 +49,13 @@ public class PlatformImpl {
         return FabricLoader.getInstance().isModLoaded(modId);
     }
 
+    // Own mod id (fabric on 1.21.1 and 1.20.1 use hyphens and changing it now would break keybinds for players)
+    @SuppressWarnings("unused")
+    public static String getOwnModId() {
+        return FabricLoader.getInstance().isModLoaded("vr_throwing_extensions")
+                ? "vr_throwing_extensions" : "vr-throwing-extensions";
+    }
+
     // Get config directory
     @SuppressWarnings("unused")
     public static File getConfigFolder() {
