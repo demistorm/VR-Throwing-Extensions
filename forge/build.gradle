@@ -85,6 +85,7 @@ configurations {
 
 repositories {
     mavenLocal()
+    mavenCentral()
     maven {
         name = "Modrinth"
         url = "https://api.modrinth.com/maven"
@@ -92,6 +93,10 @@ repositories {
     maven {
         name = "CurseMaven"
         url = "https://cursemaven.com"
+    }
+    maven {
+        name = "Jitpack"
+        url = "https://jitpack.io"
     }
 }
 
@@ -114,6 +119,9 @@ dependencies {
     // VR backend for the dev classpath
     if (vrBackend == 'vivecraft') {
         modLocalRuntime vivecraft
+        implementation("com.illposed.osc:javaosc-core:0.9")
+        implementation("org.java-websocket:Java-WebSocket:1.5.1")
+        implementation("com.github.bhaptics:tact-java:0.1.4") { transitive = false }
     } else if (vrBackend == 'visor') {
         modLocalRuntime visor
         modLocalRuntime visorEssentials

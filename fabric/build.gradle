@@ -82,6 +82,10 @@ repositories {
         name = "Modrinth"
         url = "https://api.modrinth.com/maven"
     }
+    maven {
+        name = "Jitpack"
+        url = "https://jitpack.io"
+    }
 }
 
 dependencies {
@@ -131,6 +135,9 @@ dependencies {
         // Vivecraft bundles these inside its jar, loom dev runs do not expand jar-in-jar entries
         implementation("com.electronwill.night-config:core:3.6.6")
         implementation("com.electronwill.night-config:toml:3.6.6")
+        implementation("com.illposed.osc:javaosc-core:0.9")
+        implementation("org.java-websocket:Java-WebSocket:1.5.1")
+        implementation("com.github.bhaptics:tact-java:0.1.4") { transitive = false }
         implementation("org.lwjgl:lwjgl-openvr:3.3.3") { transitive = false }
         implementation("org.lwjgl:lwjgl-openvr:3.3.3:natives-linux") { transitive = false }
         implementation("org.lwjgl:lwjgl-openvr:3.3.3:natives-windows") { transitive = false }
