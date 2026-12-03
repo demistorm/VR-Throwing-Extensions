@@ -11,13 +11,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionfc;
 import org.joml.Vector3f;
-import org.vivecraft.api.VRAPI;
-import org.vivecraft.api.client.Tracker;
-import org.vivecraft.api.client.VRClientAPI;
-import org.vivecraft.api.data.VRBodyPart;
-import org.vivecraft.api.data.VRBodyPartData;
-import org.vivecraft.api.data.VRPose;
-import org.vivecraft.api.data.VRPoseHistory;
 import win.demistorm.ConfigHelper;
 import win.demistorm.ModCompat;
 import win.demistorm.ThrownProjectileEntity;
@@ -80,99 +73,81 @@ public class ThrowHelper {
     static final double catchCompletionDistance = 0.2;          // Distance to complete catch
     static final int    minCatchTicks           = 3;            // Minimum ticks to hold before catch completes
 
-    // Initialization is done by the tracker in VRThrowingExtensionsClient now
+    // Tick processing is driven through VRAbstraction active vr backend
 
-    // Throwing logic utilizing Vivecraft's Tracker system
-    public static class ThrowTracker implements Tracker {
-        @Override
-        public ProcessType processType() {
-            return ProcessType.PER_TICK;
+    // Main throwing mechanic (runs every VR tick)
+    public static void processTick(LocalPlayer player) {
+        if (player == null || !VRAbstraction.isVRPlayer(player)) return;
+
+        boolean mainThrowPressed = RemapBindings.isThrowPressed();
+        boolean offThrowPressed = RemapBindings.THROW_OFFHAND.isDown();
+        boolean throwStackPressed = RemapBindings.isThrowStackPressed(); // Throw stack/null modifier keybind
+
+        // Swing when throw key is first pressed
+        if (mainThrowPressed && !swungMain) {
+            player.swing(InteractionHand.MAIN_HAND);
+            swungMain = true;
+        }
+        if (offThrowPressed && !swungOff) {
+            player.swing(InteractionHand.OFF_HAND);
+            swungOff = true;
         }
 
-        @Override
-        public boolean isActive(LocalPlayer player) {
-            return player != null && VRAPI.instance().isVRPlayer(player);
-        }
+        // Reset allowed catch hand at start of each tick
+        allowedCatchHand = null;
 
-        // If Tracker becomes active, main throwing mechanic
-        @Override
-        public void activeProcess(LocalPlayer player) {
-            if (player == null || !VRAPI.instance().isVRPlayer(player)) return;
+        // Check if both hands are trying to catch and handle collision
+        if (mainThrowPressed && offThrowPressed) {
+            Vec3 mainHandPos = VRAbstraction.handPosWorld(InteractionHand.MAIN_HAND);
+            Vec3 offHandPos = VRAbstraction.handPosWorld(InteractionHand.OFF_HAND);
 
-            boolean mainThrowPressed = RemapBindings.isThrowPressed();
-            boolean offThrowPressed = RemapBindings.THROW_OFFHAND.isDown();
-            boolean throwStackPressed = RemapBindings.isThrowStackPressed(); // Throw stack/null modifier keybind
+            if (mainHandPos != null && offHandPos != null) {
+                ProjectileCatchCandidate mainCandidate = findNearestProjectileWithDistance(player, mainHandPos);
+                ProjectileCatchCandidate offCandidate = findNearestProjectileWithDistance(player, offHandPos);
 
-            // Swing when throw key is first pressed
-            if (mainThrowPressed && !swungMain) {
-                player.swing(InteractionHand.MAIN_HAND);
-                swungMain = true;
-            }
-            if (offThrowPressed && !swungOff) {
-                player.swing(InteractionHand.OFF_HAND);
-                swungOff = true;
-            }
-
-            // Reset allowed catch hand at start of each tick
-            allowedCatchHand = null;
-
-            // Check if both hands are trying to catch and handle collision
-            if (mainThrowPressed && offThrowPressed) {
-                VRPose pose = VRClientAPI.instance().getPreTickWorldPose();
-                if (pose != null) {
-                    VRBodyPartData mainHandData = pose.getHand(InteractionHand.MAIN_HAND);
-                    VRBodyPartData offHandData = pose.getHand(InteractionHand.OFF_HAND);
-
-                    if (mainHandData != null && offHandData != null) {
-                        ProjectileCatchCandidate mainCandidate = findNearestProjectileWithDistance(player, mainHandData.getPos());
-                        ProjectileCatchCandidate offCandidate = findNearestProjectileWithDistance(player, offHandData.getPos());
-
-                        // If both hands target the same projectile, closer hand wins
-                        if (mainCandidate != null && offCandidate != null &&
-                            mainCandidate.projectile() == offCandidate.projectile()) {
-                            if (mainCandidate.distance() < offCandidate.distance()) {
-                                allowedCatchHand = InteractionHand.MAIN_HAND;
-                            } else {
-                                allowedCatchHand = InteractionHand.OFF_HAND;
-                            }
-                            log.debug("[VR Catch] Both hands targeting projectile {}, closer hand: {}",
-                                mainCandidate.projectile().getId(), allowedCatchHand);
-                        }
+                // If both hands target the same projectile, closer hand wins
+                if (mainCandidate != null && offCandidate != null &&
+                    mainCandidate.projectile() == offCandidate.projectile()) {
+                    if (mainCandidate.distance() < offCandidate.distance()) {
+                        allowedCatchHand = InteractionHand.MAIN_HAND;
+                    } else {
+                        allowedCatchHand = InteractionHand.OFF_HAND;
                     }
+                    log.debug("[VR Catch] Both hands targeting projectile {}, closer hand: {}",
+                        mainCandidate.projectile().getId(), allowedCatchHand);
                 }
             }
-
-            // Handle catching for both hands
-            boolean mainHandCatching = throwCatching(player, mainThrowPressed, InteractionHand.MAIN_HAND);
-            boolean offHandCatching = throwCatching(player, offThrowPressed, InteractionHand.OFF_HAND);
-            if (mainHandCatching || offHandCatching) {
-                return;
-            }
-
-            // Emit smoke particles from hand if TNT is lit
-            if (tntHelper.isLit()) {
-                tntHelper.emitSmokeParticles();
-            }
-
-            // Process main hand throwing
-            processThrowHand(player, mainThrowPressed, throwStackPressed, InteractionHand.MAIN_HAND);
-
-            // Process offhand throwing
-            processThrowHand(player, offThrowPressed, throwStackPressed, InteractionHand.OFF_HAND);
-
-            // Reset swing flags when keys are released
-            if (!mainThrowPressed) swungMain = false;
-            if (!offThrowPressed) swungOff = false;
-
-            // Update ThrowCancels with this tick's cancel state
-            ThrowCancels.setVr((activeMain && cancelBreakingMain) || catchActiveMain, activeMain);
         }
 
-        @Override
-        public void inactiveProcess(LocalPlayer player) {
-            // VR off, clear the VR cancel flags
-            ThrowCancels.setVr(false, false);
+        // Handle catching for both hands
+        boolean mainHandCatching = throwCatching(player, mainThrowPressed, InteractionHand.MAIN_HAND);
+        boolean offHandCatching = throwCatching(player, offThrowPressed, InteractionHand.OFF_HAND);
+        if (mainHandCatching || offHandCatching) {
+            return;
         }
+
+        // Emit smoke particles from hand if TNT is lit
+        if (tntHelper.isLit()) {
+            tntHelper.emitSmokeParticles();
+        }
+
+        // Process main hand throwing
+        processThrowHand(player, mainThrowPressed, throwStackPressed, InteractionHand.MAIN_HAND);
+
+        // Process offhand throwing
+        processThrowHand(player, offThrowPressed, throwStackPressed, InteractionHand.OFF_HAND);
+
+        // Reset swing flags when keys are released
+        if (!mainThrowPressed) swungMain = false;
+        if (!offThrowPressed) swungOff = false;
+
+        // Update ThrowCancels with this tick's cancel state
+        ThrowCancels.setVr((activeMain && cancelBreakingMain) || catchActiveMain, activeMain);
+    }
+
+    // VR off, clear the VR cancel flags
+    public static void processTickInactive() {
+        ThrowCancels.setVr(false, false);
     }
 
     // Dynamic velocity multiplier with smooth curve
@@ -199,7 +174,6 @@ public class ThrowHelper {
     // Process throwing logic for a specific hand
     private static void processThrowHand(LocalPlayer player, boolean throwPressed, boolean throwStackPressed, InteractionHand hand) {
         boolean active = (hand == InteractionHand.MAIN_HAND) ? activeMain : activeOff;
-        VRBodyPart bodyPart = (hand == InteractionHand.MAIN_HAND) ? VRBodyPart.MAIN_HAND : VRBodyPart.OFF_HAND;
 
         // When throw key is pressed, start tracking
         if (!active && throwPressed) {
@@ -262,17 +236,14 @@ public class ThrowHelper {
             // Checks arm speed to determine if it should cancel block breaking
             boolean cancelBreaking = (hand == InteractionHand.MAIN_HAND) ? cancelBreakingMain : cancelBreakingOff;
             if (!cancelBreaking) {
-                VRPoseHistory hist = VRAPI.instance().getHistoricalVRPoses(player);
-                if (hist != null) {
-                    double speed = hist.averageSpeed(bodyPart, 2, true);
-                    if (speed > speedThreshold) {
-                        if (hand == InteractionHand.MAIN_HAND) {
-                            cancelBreakingMain = true;
-                        } else {
-                            cancelBreakingOff = true;
-                        }
-                        log.debug("[VR Throw] speed threshold crossed, mining blocked in {}", hand);
+                double speed = VRAbstraction.relativeSpeed(hand, 2);
+                if (speed > speedThreshold) {
+                    if (hand == InteractionHand.MAIN_HAND) {
+                        cancelBreakingMain = true;
+                    } else {
+                        cancelBreakingOff = true;
                     }
+                    log.debug("[VR Throw] speed threshold crossed, mining blocked in {}", hand);
                 }
             }
         }
@@ -281,94 +252,87 @@ public class ThrowHelper {
         else if (active) {
             int ticksHeld = (hand == InteractionHand.MAIN_HAND) ? ticksHeldMain : ticksHeldOff;
             if (ticksHeld >= 5) {
-                VRPoseHistory history = VRAPI.instance().getHistoricalVRPoses(player);
-                if (history != null) {
-                    int usedTicks = Math.min(ticksHeld, maxPoseHistoryTicks);
+                int usedTicks = Math.min(ticksHeld, maxPoseHistoryTicks);
 
-                    // Check how far the hand moved relative to the player over the hold duration
-                    Vec3 handMovement = history.netMovement(bodyPart, usedTicks, true);
+                // Check how far the hand moved relative to the player over the hold duration
+                Vec3 handMovement = VRAbstraction.relativeNetMovement(hand, usedTicks);
 
-                    if (handMovement != null) {
-                        double relativeMovedDist = handMovement.length();
+                if (handMovement != null) {
+                    double relativeMovedDist = handMovement.length();
 
-                        if (relativeMovedDist > minThrowDistance) {
-                            // Get velocity relative to player (independent of player movement)
-                            Vec3 relativeVel = history.averageVelocity(bodyPart, usedTicks, true);
+                    if (relativeMovedDist > minThrowDistance) {
+                        // Get velocity relative to player (independent of player movement)
+                        Vec3 relativeVel = VRAbstraction.relativeVelocity(hand, usedTicks);
 
-                            if (relativeVel != null) {
-                                double velLength = relativeVel.length();
+                        if (relativeVel != null) {
+                            double velLength = relativeVel.length();
 
-                                if (velLength >= weakVelThreshold) {
-                                    // Get world space origin for the throw (where projectile spawns)
-                                    Vec3 origin = historicalHandPosition(history, hand);
-                                    double dynamicMultiplier = calculateVelocityMultiplier(velLength);
-                                    Vec3 launchVel = relativeVel.scale(dynamicMultiplier);
-                                    Vec3 assistedVel = AimHelper.applyAimAssist(player, origin, launchVel);
+                            if (velLength >= weakVelThreshold) {
+                                // Get world space origin for the throw (where projectile spawns)
+                                Vec3 origin = historicalHandPosition(hand);
+                                double dynamicMultiplier = calculateVelocityMultiplier(velLength);
+                                Vec3 launchVel = relativeVel.scale(dynamicMultiplier);
+                                Vec3 assistedVel = AimHelper.applyAimAssist(player, origin, launchVel);
 
-                                    // InteractionHand rotation (world space)
-                                    VRPose pose = VRClientAPI.instance().getPreTickWorldPose();
-                                    assert pose != null;
-                                    VRBodyPartData handData = pose.getHand(hand);
-                                    Quaternionfc q = handData.getRotation();
-                                    Vector3f fwd = new Vector3f(0, 0, -1).rotate(q).normalize();
-                                    Vector3f up  = new Vector3f(0, 1,  0).rotate(q).normalize();
-                                    Vector3f projCtrlUp  = up .sub(new Vector3f(fwd).mul(up .dot(fwd))).normalize();
-                                    Vector3f projWorldUp = new Vector3f(0, 1, 0)
-                                            .sub(new Vector3f(fwd).mul(fwd.y)).normalize();
-                                    float rollRad = projCtrlUp.angleSigned(projWorldUp, fwd);
-                                    float rollDeg = (float) Math.toDegrees(rollRad);
+                                // InteractionHand rotation (world space)
+                                Quaternionfc q = VRAbstraction.handRotation(hand);
+                                Vector3f fwd = new Vector3f(0, 0, -1).rotate(q).normalize();
+                                Vector3f up  = new Vector3f(0, 1,  0).rotate(q).normalize();
+                                Vector3f projCtrlUp  = up .sub(new Vector3f(fwd).mul(up .dot(fwd))).normalize();
+                                Vector3f projWorldUp = new Vector3f(0, 1, 0)
+                                        .sub(new Vector3f(fwd).mul(fwd.y)).normalize();
+                                float rollRad = projCtrlUp.angleSigned(projWorldUp, fwd);
+                                float rollDeg = (float) Math.toDegrees(rollRad);
 
-                                    boolean useBindHeld = (hand == InteractionHand.MAIN_HAND) ? useBindHeldMain : useBindHeldOff;
-                                    boolean playerCrouched = (hand == InteractionHand.MAIN_HAND) ? playerCrouchedMain : playerCrouchedOff;
+                                boolean useBindHeld = (hand == InteractionHand.MAIN_HAND) ? useBindHeldMain : useBindHeldOff;
+                                boolean playerCrouched = (hand == InteractionHand.MAIN_HAND) ? playerCrouchedMain : playerCrouchedOff;
 
-                                    // Send throw to server
-                                    try {
-                                        // Check if throwing lit TNT (only if feature enabled)
-                                        if (ConfigHelper.ACTIVE.throwableTNT && tntHelper.isLit()) {
-                                            // Send lit TNT throw packet
-                                            ClientNetworkHelper.sendThrowTNTPacket(origin, assistedVel, rollDeg, hand);
-                                            if (VRThrowingExtensions.debugMode) {
-                                                player.displayClientMessage(Component.literal("Thrown lit TNT!"), true);
-                                            }
-                                            log.debug("[VR Throw] Thrown lit TNT from {}", hand);
-                                        } else {
-                                            // Send normal throw packet
-                                            ClientNetworkHelper.sendToServer(origin, assistedVel, useBindHeld, playerCrouched, rollDeg, hand);
+                                // Send throw to server
+                                try {
+                                    // Check if throwing lit TNT (only if feature enabled)
+                                    if (ConfigHelper.ACTIVE.throwableTNT && tntHelper.isLit()) {
+                                        // Send lit TNT throw packet
+                                        ClientNetworkHelper.sendThrowTNTPacket(origin, assistedVel, rollDeg, hand);
+                                        if (VRThrowingExtensions.debugMode) {
+                                            player.displayClientMessage(Component.literal("Thrown lit TNT!"), true);
                                         }
-                                    } catch (Exception e) {
-                                        log.error("Error sending throw packet to server: {}", e.getMessage());
-                                        if (hand == InteractionHand.MAIN_HAND) {
-                                            resetMain();
-                                        } else {
-                                            resetOff();
-                                        }
-                                        return;
+                                        log.debug("[VR Throw] Thrown lit TNT from {}", hand);
+                                    } else {
+                                        // Send normal throw packet
+                                        ClientNetworkHelper.sendToServer(origin, assistedVel, useBindHeld, playerCrouched, rollDeg, hand);
                                     }
-
-                                    // DEBUG
-                                    if (VRThrowingExtensions.debugMode) {
-                                        boolean aimAssistApplied = !assistedVel.equals(launchVel);
-                                        player.displayClientMessage(Component.literal(
-                                                "[VR Throw] origin=" + origin +
-                                                        " relativeVel=" + relativeVel +
-                                                        " velLength=" + String.format("%.4f", velLength) +
-                                                        " multiplier=" + String.format("%.2f", dynamicMultiplier) +
-                                                        " relativeMovement=" + String.format("%.3f", relativeMovedDist) +
-                                                        " aimAssist=" + aimAssistApplied +
-                                                        " useBindHeld=" + useBindHeld +
-                                                        " playerCrouched=" + playerCrouched +
-                                                        " hand=" + hand), false);
+                                } catch (Exception e) {
+                                    log.error("Error sending throw packet to server: {}", e.getMessage());
+                                    if (hand == InteractionHand.MAIN_HAND) {
+                                        resetMain();
+                                    } else {
+                                        resetOff();
                                     }
-
-                                    VRClientAPI.instance().triggerHapticPulse(
-                                            VRBodyPart.fromInteractionHand(hand), 0.2f);
-                                } else {
-                                    log.debug("[VR Throw] Relative velocity too slow: {}", velLength);
+                                    return;
                                 }
+
+                                // DEBUG
+                                if (VRThrowingExtensions.debugMode) {
+                                    boolean aimAssistApplied = !assistedVel.equals(launchVel);
+                                    player.displayClientMessage(Component.literal(
+                                            "[VR Throw] origin=" + origin +
+                                                    " relativeVel=" + relativeVel +
+                                                    " velLength=" + String.format("%.4f", velLength) +
+                                                    " multiplier=" + String.format("%.2f", dynamicMultiplier) +
+                                                    " relativeMovement=" + String.format("%.3f", relativeMovedDist) +
+                                                    " aimAssist=" + aimAssistApplied +
+                                                    " useBindHeld=" + useBindHeld +
+                                                    " playerCrouched=" + playerCrouched +
+                                                    " hand=" + hand), false);
+                                }
+
+                                VRAbstraction.haptic(hand, 0.2f);
+                            } else {
+                                log.debug("[VR Throw] Relative velocity too slow: {}", velLength);
                             }
-                        } else {
-                            log.debug("[VR Throw] Insufficient relative movement: {}", relativeMovedDist);
                         }
+                    } else {
+                        log.debug("[VR Throw] Insufficient relative movement: {}", relativeMovedDist);
                     }
                 }
             } else {
@@ -403,13 +367,8 @@ public class ThrowHelper {
             return false;
         }
 
-        VRPose pose = VRClientAPI.instance().getPreTickWorldPose();
-        if (pose == null) return catchActive;
-
-        VRBodyPartData handData = pose.getHand(hand);
-        if (handData == null) return catchActive;
-
-        Vec3 handPos = handData.getPos();
+        Vec3 handPos = VRAbstraction.handPosWorld(hand);
+        if (handPos == null) return catchActive;
 
         // When attack is pressed and not already catching, look for projectiles
         if (!catchActive && attackPressed) {
@@ -449,7 +408,7 @@ public class ThrowHelper {
             } else {
                 catchTicksHeldOff = catchTicksHeld;
             }
-            updateCatchMagnetism(handPos, handData.getRotation(), hand);
+            updateCatchMagnetism(handPos, VRAbstraction.handRotation(hand), hand);
 
             // Check if projectile is close enough to complete catch
             double distanceToHand = targetProjectile.position().distanceTo(handPos);
@@ -561,8 +520,7 @@ public class ThrowHelper {
         resetCatchMain();
 
         // Haptic feedback for successful catch
-        VRClientAPI.instance().triggerHapticPulse(
-                VRBodyPart.fromInteractionHand(InteractionHand.MAIN_HAND), 0.5f);
+        VRAbstraction.haptic(InteractionHand.MAIN_HAND, 0.5f);
     }
 
     // Completes the catch, adding item to player inventory (offhand)
@@ -576,8 +534,7 @@ public class ThrowHelper {
         resetCatchOff();
 
         // Haptic feedback for successful catch
-        VRClientAPI.instance().triggerHapticPulse(
-                VRBodyPart.fromInteractionHand(InteractionHand.OFF_HAND), 0.5f);
+        VRAbstraction.haptic(InteractionHand.OFF_HAND, 0.5f);
     }
 
     // Cancels active catch and releases projectile (main hand)
@@ -597,17 +554,12 @@ public class ThrowHelper {
     }
 
     // Checks historical hand positions (world space for spawn origin)
-    private static Vec3 historicalHandPosition(VRPoseHistory hist, InteractionHand hand) {
-        try {
-            VRPose pose2 = hist.getHistoricalData(2); // Gets pose from 2 ticks back
-            VRBodyPartData hand2 = pose2.getHand(hand);
-            if (hand2 != null) return hand2.getPos();
-        } catch (IllegalArgumentException ignored) { }
+    private static Vec3 historicalHandPosition(InteractionHand hand) {
+        Vec3 pos = VRAbstraction.handPosWorld(hand, 2); // Gets pose from 2 ticks back
+        if (pos != null) return pos;
 
         // Fallback to current pose if historical data isn't present (that guy joined and threw really fast!)
-        VRPose now = VRClientAPI.instance().getPreTickWorldPose();
-        assert now != null;
-        return now.getHand(hand).getPos();
+        return VRAbstraction.handPosWorld(hand);
     }
 
     // Reset catch state (main hand)

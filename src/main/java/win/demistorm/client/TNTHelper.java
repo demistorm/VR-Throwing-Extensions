@@ -7,11 +7,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.joml.Quaternionfc;
-import org.vivecraft.api.VRAPI;
-import org.vivecraft.api.client.VRClientAPI;
-import org.vivecraft.api.data.VRBodyPartData;
-import org.vivecraft.api.data.VRPose;
-import org.vivecraft.api.data.VRPoseHistory;
 import win.demistorm.VRThrowingExtensions;
 
 // TNT Lighting plus flint & steel swipe detection
@@ -41,9 +36,6 @@ public class TNTHelper {
 
         if (flintHand == activeTNTHand) return false;
 
-        VRPoseHistory history = VRAPI.instance().getHistoricalVRPoses(player);
-        if (history == null) return false;
-
         // Check last 5 ticks
         // At each tick, check distance between TNT hand and flint hand at that tick
         boolean wasOutside = false;
@@ -51,33 +43,16 @@ public class TNTHelper {
         boolean isOutsideAgain = false;
 
         for (int i = 4; i >= 0; i--) {
-            VRPose historicalPose;
-            try {
-                historicalPose = history.getHistoricalData(i);
-            } catch (Exception e) {
-                continue;
-            }
+            Vec3 tntHandPos = VRAbstraction.handPosWorld(activeTNTHand, i);
+            Vec3 flintHandPos = VRAbstraction.handPosWorld(flintHand, i);
 
-            if (historicalPose == null) continue;
+            if (tntHandPos == null || flintHandPos == null) continue;
 
-            VRBodyPartData tntHandData = historicalPose.getHand(activeTNTHand);
-            VRBodyPartData flintHandData = historicalPose.getHand(flintHand);
-
-            if (tntHandData == null || flintHandData == null) continue;
-
-            Vector3f tntHandPos = new Vector3f(
-                (float) tntHandData.getPos().x,
-                (float) tntHandData.getPos().y,
-                (float) tntHandData.getPos().z
+            Vector3f offset = new Vector3f(
+                (float) (flintHandPos.x - tntHandPos.x),
+                (float) (flintHandPos.y - tntHandPos.y),
+                (float) (flintHandPos.z - tntHandPos.z)
             );
-
-            Vector3f flintHandPos = new Vector3f(
-                (float) flintHandData.getPos().x,
-                (float) flintHandData.getPos().y,
-                (float) flintHandData.getPos().z
-            );
-
-            Vector3f offset = new Vector3f(flintHandPos).sub(tntHandPos);
             float distance = offset.length();
 
             if (i == 0) {
@@ -159,14 +134,11 @@ public class TNTHelper {
         }
 
         // Get hand holding TNT from VR
-        VRPose pose = VRClientAPI.instance().getPreTickWorldPose();
-        if (pose == null) return;
+        Vec3 handPos = VRAbstraction.handPosWorld(activeTNTHand);
+        if (handPos == null) return;
 
-        VRBodyPartData hand = pose.getHand(activeTNTHand);
-        if (hand == null) return;
-
-        Vec3 handPos = hand.getPos();
-        Quaternionfc rotation = hand.getRotation();
+        Quaternionfc rotation = VRAbstraction.handRotation(activeTNTHand);
+        if (rotation == null) return;
 
         // Offset position for hand particles
         Vector3f forward = new Vector3f(0, 0, -1).rotate(rotation).normalize();
