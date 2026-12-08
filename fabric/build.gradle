@@ -118,11 +118,21 @@ dependencies {
         modCompileOnly modmenu
     }
 
-    // Mod Menu in dev runs only, the published jar merely suggests it
+    // Mod Menu in dev runs
     if (noRemap) {
         implementation modmenu
     } else {
         modLocalRuntime modmenu
+    }
+
+    // Sodium in dev runs
+    def sodiumVersion = nodeProp('sodium_version')
+    if (!sodiumVersion.isEmpty()) {
+        if (noRemap) {
+            implementation "maven.modrinth:sodium:${sodiumVersion}"
+        } else {
+            modLocalRuntime "maven.modrinth:sodium:${sodiumVersion}"
+        }
     }
 
     // VR backend for the dev classpath

@@ -105,6 +105,10 @@ gradle.projectsEvaluated {
 // node from here, the servers.dat seed skips itself whenever the file already exists so
 // in-game list edits stay untouched)
 gradle.projectsEvaluated {
+    // VR backend detection mirrors the loader scripts so seeding only fires for vivecraft runs
+    def vrBackend = gradle.startParameter.taskNames.any { it == 'visor' || it.endsWith(':visor') } ? 'visor'
+            : gradle.startParameter.taskNames.any { it == 'none' || it.endsWith(':none') } ? 'none'
+            : (findProperty('vr') ?: 'vivecraft').toString()
     rootProject.allprojects { node ->
         node.tasks.matching { it.name == "runServer" || it.name == "runClient" }.configureEach { task ->
             def devServer = task.name == "runServer"
@@ -171,6 +175,21 @@ gradle.projectsEvaluated {
                     def opts = new File(runDir, "options.txt")
                     if (!opts.exists()) {
                         opts.text = "onboardAccessibility:false\nskipMultiplayerWarning:true\n"
+                    }
+
+                    // Vivecraft dev runs use the Quest 2/pro/plus controller offsets everywhere,
+                    // forced on every launch so in-game picks only last the session
+                    if (vrBackend == 'vivecraft') {
+                        def vcfg = new File(runDir, "config/vivecraft-client-config.json")
+                        if (vcfg.exists()) {
+                            def text = vcfg.text
+                            def updated = text.replaceAll(/"controllerTransform"\s*:\s*"[^"]*"/,
+                                '"controllerTransform": "QUEST2_PRO_PLUS"')
+                            if (updated != text) vcfg.text = updated
+                        } else {
+                            vcfg.parentFile.mkdirs()
+                            vcfg.text = '{\n  "controllerTransform": "QUEST2_PRO_PLUS"\n}\n'
+                        }
                     }
                 }
             }
