@@ -73,11 +73,17 @@ public class ThrowHelper {
     static final double catchCompletionDistance = 0.2;          // Distance to complete catch
     static final int    minCatchTicks           = 3;            // Minimum ticks to hold before catch completes
 
+    // Thrower motion from position deltas
+    private static Vec3 lastThrowerPos = null;
+    private static Vec3 throwerDelta = Vec3.ZERO;
+
     // Tick processing is driven through VRAbstraction active vr backend
 
     // Main throwing mechanic (runs every VR tick)
     public static void processTick(LocalPlayer player) {
         if (player == null || !VRAbstraction.isVRPlayer(player)) return;
+
+        sampleThrowerMotion(player);
 
         boolean mainThrowPressed = RemapBindings.isThrowPressed();
         boolean offThrowPressed = RemapBindings.THROW_OFFHAND.isDown();
@@ -148,6 +154,21 @@ public class ThrowHelper {
     // VR off, clear the VR cancel flags
     public static void processTickInactive() {
         ThrowCancels.setVr(false, false);
+    }
+
+    // Real per tick displacement, deltaMovement is friction scaled after the move
+    public static void sampleThrowerMotion(LocalPlayer player) {
+        Vec3 pos = player.position();
+        if (lastThrowerPos != null) {
+            Vec3 delta = pos.subtract(lastThrowerPos);
+            throwerDelta = delta.lengthSqr() > 100.0 ? Vec3.ZERO : delta;
+        }
+        lastThrowerPos = pos;
+    }
+
+    // Only horizontal movement added unless in air
+    public static Vec3 throwerMotion(LocalPlayer player) {
+        return new Vec3(throwerDelta.x, player.onGround() ? 0.0 : throwerDelta.y, throwerDelta.z);
     }
 
     // Dynamic velocity multiplier with smooth curve
@@ -269,9 +290,12 @@ public class ThrowHelper {
 
                             if (velLength >= weakVelThreshold) {
                                 // Get world space origin for the throw (where projectile spawns)
-                                Vec3 origin = historicalHandPosition(hand);
+                                Vec3 origin = historicalHandPosition(player, hand);
                                 double dynamicMultiplier = calculateVelocityMultiplier(velLength);
                                 Vec3 launchVel = relativeVel.scale(dynamicMultiplier);
+                                // Thrower motion adds to the throw like vanilla projectiles
+                                Vec3 known = throwerMotion(player);
+                                launchVel = launchVel.add(known);
                                 Vec3 assistedVel = AimHelper.applyAimAssist(player, origin, launchVel);
 
                                 // InteractionHand rotation (world space)
@@ -319,6 +343,7 @@ public class ThrowHelper {
                                                     " relativeVel=" + relativeVel +
                                                     " velLength=" + String.format("%.4f", velLength) +
                                                     " multiplier=" + String.format("%.2f", dynamicMultiplier) +
+                                                    " throwerMotion=" + known +
                                                     " relativeMovement=" + String.format("%.3f", relativeMovedDist) +
                                                     " aimAssist=" + aimAssistApplied +
                                                     " useBindHeld=" + useBindHeld +
@@ -553,10 +578,10 @@ public class ThrowHelper {
         resetCatchOff();
     }
 
-    // Checks historical hand positions (world space for spawn origin)
-    private static Vec3 historicalHandPosition(InteractionHand hand) {
-        Vec3 pos = VRAbstraction.handPosWorld(hand, 2); // Gets pose from 2 ticks back
-        if (pos != null) return pos;
+    // Historical hand position for spawn origin offset with player movement
+    private static Vec3 historicalHandPosition(LocalPlayer player, InteractionHand hand) {
+        Vec3 offset = VRAbstraction.handHistoricalPos(hand, 2, true); // Hand offset from player 2 ticks back
+        if (offset != null) return player.position().add(offset);
 
         // Fallback to current pose if historical data isn't present (that guy joined and threw really fast!)
         return VRAbstraction.handPosWorld(hand);

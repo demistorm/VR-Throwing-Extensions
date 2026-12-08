@@ -90,6 +90,7 @@ public class PancakeHandler {
         }
 
         sampleCamera(player);
+        ThrowHelper.sampleThrowerMotion(player);
         // Ctrl window for flatscreen stack throws
         ctrlTicksAgo = mc.hasControlDown() ? 0 : Math.min(ctrlTicksAgo + 1, stackCtrlWindowTicks);
 
@@ -195,6 +196,9 @@ public class PancakeHandler {
         Vec3 dir = lookVector(0);
         double speed = powerForCursorSpeed(angSpeed);
         Vec3 velocity = dir.scale(speed);
+        // Thrower motion carries into the throw
+        Vec3 known = ThrowHelper.throwerMotion(player);
+        velocity = velocity.add(known);
         Vec3 origin = player.getEyePosition().add(dir.scale(originForwardOffset));
         Vec3 assisted = AimHelper.applyAimAssist(player, origin, velocity);
 

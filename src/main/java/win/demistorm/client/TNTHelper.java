@@ -43,8 +43,8 @@ public class TNTHelper {
         boolean isOutsideAgain = false;
 
         for (int i = 4; i >= 0; i--) {
-            Vec3 tntHandPos = VRAbstraction.handPosWorld(activeTNTHand, i);
-            Vec3 flintHandPos = VRAbstraction.handPosWorld(flintHand, i);
+            Vec3 tntHandPos = VRAbstraction.handHistoricalPos(activeTNTHand, i, false);
+            Vec3 flintHandPos = VRAbstraction.handHistoricalPos(flintHand, i, false);
 
             if (tntHandPos == null || flintHandPos == null) continue;
 

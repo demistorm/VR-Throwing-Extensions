@@ -68,10 +68,10 @@ public final class VRAbstraction {
         return null;
     }
 
-    // World position of hand with arg for n ticks back
-    public static Vec3 handPosWorld(InteractionHand hand, int ticksBack) {
-        if (VivecraftGate.isVivecraftPresent()) return VivecraftImpl.handPosWorld(hand, ticksBack);
-        if (VisorGate.isVisorPresent()) return VisorImpl.handPosWorld(hand, ticksBack);
+    // Hand position n ticks back (relative to player when true)
+    public static Vec3 handHistoricalPos(InteractionHand hand, int ticksBack, boolean relative) {
+        if (VivecraftGate.isVivecraftPresent()) return VivecraftImpl.handHistoricalPos(hand, ticksBack, relative);
+        if (VisorGate.isVisorPresent()) return VisorImpl.handHistoricalPos(hand, ticksBack, relative);
         return null;
     }
 
@@ -134,11 +134,11 @@ public final class VRAbstraction {
             return handData == null ? null : handData.getPos();
         }
 
-        static Vec3 handPosWorld(InteractionHand hand, int ticksBack) {
+        static Vec3 handHistoricalPos(InteractionHand hand, int ticksBack, boolean relative) {
             VRPoseHistory hist = history();
             if (hist == null) return null;
             try {
-                VRPose pose = hist.getHistoricalData(ticksBack);
+                VRPose pose = hist.getHistoricalData(ticksBack, relative);
                 if (pose == null) return null;
                 VRBodyPartData handData = pose.getHand(hand);
                 return handData == null ? null : handData.getPos();
@@ -230,11 +230,21 @@ public final class VRAbstraction {
             return vrPlayer.getPoseDataPrevious().getHand(HandType.fromMc(hand)).getPositionVec3();
         }
 
-        static Vec3 handPosWorld(InteractionHand hand, int ticksBack) {
+        static Vec3 handHistoricalPos(InteractionHand hand, int ticksBack, boolean relative) {
             VRLocalPlayer vrPlayer = localPlayer();
             if (vrPlayer == null) return null;
             VRPlayerPose pose = vrPlayer.getPoseHistoryTick().getEntry(ticksBack);
             if (pose == null) return null;
+            if (relative) {
+                // Shift offset onto player (Visor measures relative from the room anchor instead of from feet like Vivecraft)
+                LocalPlayer player = vrPlayer.getMcPlayer();
+                if (player == null) return null;
+                Vector3fc origin = vrPlayer.getPoseData().getOrigin();
+                Vector3fc rel = pose.getHand(HandType.fromMc(hand)).getRelativePosition();
+                return new Vec3(rel.x() + origin.x() - player.getX(),
+                        rel.y() + origin.y() - player.getY(),
+                        rel.z() + origin.z() - player.getZ());
+            }
             return pose.getHand(HandType.fromMc(hand)).getPositionVec3();
         }
 
