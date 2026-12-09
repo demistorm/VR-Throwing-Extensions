@@ -1,3 +1,11 @@
+## Version 1.5.0
+- **Visor** support! All features including offhand throwing are supported
+- Added flatscreen throwing (hold q key and release!). Will be refined more in a future update but should be fun :D
+- Throws now carry player movement in addition to the throw velocity (physics feel more natural now)
+- Fixed projectile spawning behind player when moving forward (this affects accuracy of projectile spawning for all directions, but it is most noticeable going forward)
+- Fixed immersive blocks not registering in immersiveMC when placed via throw
+- **26.4** support :D
+
 ### Version 1.4.2
 - Added Thrown Item Damage option to Extras screen (cycles through options ON/WEAPONS_ONLY/MOBS_ONLY 
 which do the following:
