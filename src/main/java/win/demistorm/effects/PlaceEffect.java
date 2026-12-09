@@ -1,6 +1,10 @@
 package win.demistorm.effects;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -10,13 +14,16 @@ import net.minecraft.world.item.HangingEntityItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import win.demistorm.ConfigHelper;
 import win.demistorm.VRThrowingExtensions;
 
+import java.util.List;
 import java.util.Set;
 
 // Handles block placement when blocks are thrown
@@ -91,11 +98,19 @@ public final class PlaceEffect {
                     hitResult
             );
 
+            BlockPos placedPos = stack.getItem() instanceof BlockItem
+                    ? new BlockPlaceContext(context).getClickedPos()
+                    : null;
+
             net.minecraft.world.InteractionResult result = stack.getItem().useOn(context);
 
             boolean success = result.consumesAction();
 
             if (success) {
+                // Vanilla sends next tick so need to push this tick for client block checks
+                if (placedPos != null) {
+                    sendBlockUpdate(level, placedPos);
+                }
                 VRThrowingExtensions.log.debug("[PlaceEffect] Successfully placed {} via vanilla useOn()",
                         stack.getItem().getDescriptionId());
             } else {
@@ -109,6 +124,19 @@ public final class PlaceEffect {
             VRThrowingExtensions.log.error("[PlaceEffect] Failed to place item from stack {}", stack, e);
             return false;
         }
+    }
+
+    // Sends the new block to nearby players since vanilla sends next tick (fixes immersiveMC placed immersives bug)
+    private static void sendBlockUpdate(Level level, BlockPos pos) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        Packet<?> packet = new ClientboundBlockUpdatePacket(level, pos);
+        List<ServerPlayer> viewers = serverLevel.getChunkSource().chunkMap.getPlayers(new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4), false);
+        for (ServerPlayer viewer : viewers) {
+            viewer.connection.send(packet);
+        }
+        VRThrowingExtensions.log.debug("[PlaceEffect] Sent early block update at {} to {} players", pos, viewers.size());
     }
 
     // Place liquid from a bucket item using the same pattern dispensers use
