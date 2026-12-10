@@ -2,73 +2,209 @@ name: Publish Mod
 
 on:
   workflow_dispatch:
+    inputs:
+      mc_versions:
+        description: "Minecraft versions to publish, comma separated, empty for all"
+        type: string
+        default: ""
+      dry_run:
+        description: "Build and plan only"
+        type: boolean
+        default: false
   push:
     tags:
       - 'v*'
 
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      mod_version: ${{ steps.plan.outputs.mod_version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Pick build tasks
+        id: tasks
+        env:
+          MC_VERSIONS: ${{ inputs.mc_versions }}
+        run: |
+          tasks=""
+          for version in $(echo "$MC_VERSIONS" | tr ',' ' '); do
+            if [ ! -d "versions/$version" ]; then
+              echo "Unknown Minecraft version $version" >&2
+              exit 1
+            fi
+            tasks="$tasks build-$version"
+          done
+          echo "tasks=${tasks# }" >> "$GITHUB_OUTPUT"
+
+      - name: Build with Gradle
+        run: ./gradlew ${{ steps.tasks.outputs.tasks || 'buildAll' }}
+
+      - name: Plan
+        id: plan
+        run: |
+          mod_version=$(grep '^mod_version=' gradle.properties | cut -d'=' -f2 || true)
+          [ -n "$mod_version" ] || { echo "mod_version missing from gradle.properties" >&2; exit 1; }
+          shopt -s nullglob
+          jars=(build/dist/*.jar)
+          [ ${#jars[@]} -gt 0 ] || { echo "build/dist has no jars" >&2; exit 1; }
+          rows=()
+          for jar in "${jars[@]}"; do
+            name=$(basename "$jar" .jar)
+            rest=${name#vte-}
+            rest=${rest%-"$mod_version"}
+            loader=${rest%%-*}
+            mc=${rest#*-}
+            case "$loader" in
+              fabric) label=Fabric ;;
+              forge) label=Forge ;;
+              neoforge) label=NeoForge ;;
+              *) echo "Unknown loader in $name" >&2; exit 1 ;;
+            esac
+            if [ ! -d "versions/$mc" ]; then
+              echo "Unknown Minecraft version in $name" >&2
+              exit 1
+            fi
+            game_versions=$(grep -h '^minecraft_version_publish_range=' "versions/$mc/gradle.properties" | cut -d'=' -f2 || true)
+            version="$mod_version-$loader-$mc"
+            title="VR Throwing Extensions ($label $mc-$mod_version)"
+            if [ ${#version} -gt 32 ] || [ ${#title} -gt 64 ]; then
+              echo "Version number or title too long for Modrinth: $version / $title" >&2
+              exit 1
+            fi
+            rows+=("$(jq -cn --arg file "$name.jar" --arg loader "$loader" --arg mc "$mc" --arg version "$version" --arg title "$title" --arg game_versions "${game_versions:-$mc}" '{file: $file, loader: $loader, mc: $mc, version: $version, title: $title, game_versions: $game_versions}')")
+          done
+          matrix=$(printf '%s\n' "${rows[@]}" | jq -cs '{include: .}')
+          echo "mod_version=$mod_version" >> "$GITHUB_OUTPUT"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          jq -r '.include[] | [.loader, .mc, .game_versions, .version, .file] | @tsv' <<< "$matrix"
+
+      - name: Upload jars
+        uses: actions/upload-artifact@v7
+        with:
+          name: jars
+          path: |
+            build/dist/*.jar
+            CHANGELOG.md
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    name: Publish ${{ matrix.loader }} ${{ matrix.mc }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.build.outputs.matrix) }}
+    steps:
+      - name: Download jars
+        uses: actions/download-artifact@v8
+        with:
+          name: jars
+          path: .
+
+      - name: Check platforms
+        id: check
+        env:
+          CURSEFORGE_ID: 1374432
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          MODRINTH_ID: SDTJzC3Z
+          FILE: ${{ matrix.file }}
+          VERSION: ${{ matrix.version }}
+          MC: ${{ matrix.mc }}
+        run: |
+          sha1=$(sha1sum "build/dist/$FILE" | cut -d' ' -f1)
+
+          modrinth=todo
+          if curl -fsS -m 60 -A "demistorm/VR-Throwing-Extensions" \
+            "https://api.modrinth.com/v2/project/$MODRINTH_ID/version" \
+            | jq -e --arg version "$VERSION" --arg sha1 "$sha1" \
+              'any(.[]; .version_number == $version or any(.files[]; .hashes.sha1 == $sha1))' > /dev/null; then
+            modrinth="done"
+          fi
+
+          curseforge=todo
+          index=0
+          while :; do
+            files=$(curl -fsS -m 60 -H "x-api-key: $CURSEFORGE_TOKEN" \
+              "https://api.curseforge.com/v1/mods/$CURSEFORGE_ID/files?gameVersion=$MC&pageSize=50&pageIndex=$index") || break
+            if jq -e --arg file "$FILE" 'any(.data[]; .fileName == $file)' <<< "$files" > /dev/null; then
+              curseforge="done"
+              break
+            fi
+            total=$(jq '.pagination.totalCount // 0' <<< "$files")
+            if [ $(( (index + 1) * 50 )) -ge "$total" ]; then
+              break
+            fi
+            index=$((index + 1))
+          done
+
+          echo "modrinth=$modrinth" >> "$GITHUB_OUTPUT"
+          echo "curseforge=$curseforge" >> "$GITHUB_OUTPUT"
+
+      - name: Publish to Modrinth
+        if: ${{ steps.check.outputs.modrinth != 'done' }}
+        uses: Kira-NT/mc-publish@v3.3.2
+        with:
+          modrinth-id: SDTJzC3Z
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          files: build/dist/${{ matrix.file }}
+          version: ${{ matrix.version }}
+          name: ${{ matrix.title }}
+          version-type: release
+          loaders: ${{ matrix.loader }}
+          game-versions: ${{ matrix.game_versions }}
+          changelog-file: CHANGELOG.md
+          retry-attempts: 3
+
+      - name: Publish to CurseForge
+        if: ${{ !cancelled() && steps.check.outputs.curseforge != 'done' }}
+        uses: Kira-NT/mc-publish@v3.3.2
+        with:
+          curseforge-id: 1374432
+          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          files: build/dist/${{ matrix.file }}
+          version: ${{ matrix.version }}
+          name: ${{ matrix.title }}
+          version-type: release
+          loaders: ${{ matrix.loader }}
+          game-versions: ${{ matrix.game_versions }}
+          changelog-file: CHANGELOG.md
+          retry-attempts: 3
+
+  release:
+    needs: build
+    if: ${{ !inputs.dry_run && startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
+      - name: Download jars
+        uses: actions/download-artifact@v8
         with:
-          java-version: '21'
-          distribution: 'temurin'
+          name: jars
+          path: .
 
-      - name: Build with Gradle
-        run: ./gradlew build
-
-      - name: Read versions from gradle.properties
-        id: version
-        run: |
-          echo "mod_version=$(grep 'mod_version=' gradle.properties | cut -d'=' -f2)" >> $GITHUB_OUTPUT
-          echo "minecraft_version=$(grep 'minecraft_version=' gradle.properties | cut -d'=' -f2)" >> $GITHUB_OUTPUT
-
-      
-      - name: Publish Fabric
-        uses: Kir-Antipov/mc-publish@v3.3
+      - name: Publish GitHub release
+        uses: Kira-NT/mc-publish@v3.3.2
         with:
-          modrinth-id: SDTJzC3Z
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          curseforge-id: 1374432
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          version: ${{ steps.version.outputs.mod_version }}-fabric
-          name: VR Throwing Extensions (Fabric ${{ steps.version.outputs.minecraft_version }}-${{ steps.version.outputs.mod_version }})
-          files: fabric/build/libs/!(*-@(sources|javadoc|dev|shadow)).jar
-          loaders: fabric
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          changelog-file: CHANGELOG.md
-
-      - name: Publish Forge
-        uses: Kir-Antipov/mc-publish@v3.3
-        with:
-          modrinth-id: SDTJzC3Z
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          curseforge-id: 1374432
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          version: ${{ steps.version.outputs.mod_version }}-forge
-          name: VR Throwing Extensions (Forge ${{ steps.version.outputs.minecraft_version }}-${{ steps.version.outputs.mod_version }})
-          files: forge/build/libs/!(*-@(sources|javadoc|dev|shadow)).jar
-          loaders: forge
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          changelog-file: CHANGELOG.md
-
-      - name: Publish NeoForge
-        uses: Kir-Antipov/mc-publish@v3.3
-        with:
-          modrinth-id: SDTJzC3Z
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          curseforge-id: 1374432
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          version: ${{ steps.version.outputs.mod_version }}-neoforge
-          name: VR Throwing Extensions (NeoForge ${{ steps.version.outputs.minecraft_version }}-${{ steps.version.outputs.mod_version }})
-          files: neoforge/build/libs/!(*-@(sources|javadoc|dev|shadow)).jar
-          loaders: neoforge
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          files: build/dist/*.jar
+          name: VR Throwing Extensions ${{ needs.build.outputs.mod_version }}
+          version-type: release
           changelog-file: CHANGELOG.md
