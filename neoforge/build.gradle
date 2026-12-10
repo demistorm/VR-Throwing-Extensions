@@ -1,5 +1,5 @@
 // Shared build script for the neoforge branch (invoked once per versioned node)
-// 1.21.1 and 1.21.11 are remap era, 26.2 and 26.3 use the no-remap plugin variant
+// 1.21.1 and 1.21.11 are remapped, 26.1+ use no-remap
 
 apply from: rootProject.file("replacements.gradle")
 

@@ -9,7 +9,13 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLEnvironment;
+//? if <26.4 {
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+//?} else {
+/*import net.minecraft.client.core.registries.ClientRegistries;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.core.Registry;
+*///?}
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -139,6 +145,21 @@ public class VRThrowingExtensionsNeoForge {
     }
 
     // Register renderer (client only)
+    //? if >=26.4 {
+    /*// Renderers moved to the vanilla client registry
+    private void registerEntityRenderers(RegisterEvent event) {
+        if (event.getRegistryKey() != ClientRegistries.ENTITY_RENDERER) return;
+
+        Registry<EntityRendererProvider<?>> renderers = event.getRegistry(ClientRegistries.ENTITY_RENDERER);
+        EntityRendererProvider<ThrownProjectileEntity> thrownItem = win.demistorm.client.ThrownItemRenderer::new;
+        EntityRendererProvider<ThrownTNTEntity> thrownTnt = ThrownTNTRenderer::new;
+
+        Registry.register(renderers, Identifier.fromNamespaceAndPath("vr_throwing_extensions", "generic_thrown_item"), thrownItem);
+        Registry.register(renderers, Identifier.fromNamespaceAndPath("vr_throwing_extensions", "thrown_primed_tnt"), thrownTnt);
+
+        log.info("Registered thrown item and TNT renderers for NeoForge");
+    }
+    *///?} else {
     private void registerEntityRenderers(EntityRenderersEvent.RegisterRenderers event) {
         // Client-side only
         if (FMLEnvironment.getDist().isClient() && VRThrowingExtensions.THROWN_ITEM_TYPE != null) {
@@ -153,6 +174,7 @@ public class VRThrowingExtensionsNeoForge {
             log.info("Registered thrown primed TNT renderer for NeoForge");
         }
     }
+    //?}
 
     // Process client packets
     private void handleServerPacket(RegistryFriendlyByteBuf buffer, IPayloadContext context) {

@@ -181,4 +181,38 @@ stonecutter {
         replace "PayloadTypeRegistry.playC2S()", "PayloadTypeRegistry.serverboundPlay()"
         replace "PayloadTypeRegistry.playS2C()", "PayloadTypeRegistry.clientboundPlay()"
     }
+
+    // Mouse and partial tick params dropped from render state extraction in 26.4
+    // (full authored spans, a longer span shadows the shorter 26.x rules above on every node so each era needs a target)
+    replacements.string(current.parsed >= "26" && current.parsed < "26.4") {
+        replace "public void render(GuiGraphics context, int mouseX, int mouseY, float delta)",
+                "public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta)"
+        replace "public void renderContent(GuiGraphics context, int mouseX, int mouseY, boolean isHovering, float delta)",
+                "public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY, boolean isHovering, float delta)"
+        replace ".render(context, mouseX, mouseY, delta)", ".extractRenderState(context, mouseX, mouseY, delta)"
+    }
+
+    replacements.string(current.parsed >= "26.4") {
+        replace "public void render(GuiGraphics context, int mouseX, int mouseY, float delta)",
+                "public void extractRenderState(GuiGraphicsExtractor context)"
+        replace "public void renderContent(GuiGraphics context, int mouseX, int mouseY, boolean isHovering, float delta)",
+                "public void extractContent(GuiGraphicsExtractor context, boolean isHovering)"
+        replace ".render(context, mouseX, mouseY, delta)", ".extractRenderState(context)"
+    }
+
+    // Mth clamp helpers removed in 26.4 (JDK Math has the same shapes)
+    replacements.string(current.parsed >= "26.4") {
+        replace "Mth.clamp(", "Math.clamp("
+    }
+
+    // Chain block sounds became a sound collection in 26.4
+    replacements.string(current.parsed >= "26.4") {
+        replace "SoundEvents.CHAIN_BREAK", "SoundEvents.CHAIN.breakSound().orElseThrow().value()"
+    }
+
+    // Registry lookup accessor renamed on buffers in 26.4
+    replacements.string(current.parsed >= "26.4") {
+        include "**/BufferPacket.java"
+        replace "buffer.registryAccess()", "buffer.registries(), buffer.ids()"
+    }
 }

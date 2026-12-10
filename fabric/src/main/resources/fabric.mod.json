@@ -3,7 +3,7 @@
 	"id": "vr_throwing_extensions",
 	"version": "${version}",
 	"name": "VR Throwing Extensions",
-	"description": "Allows VR players to physically throw weapons and items!",
+	"description": "Allows VR players to physically throw weapons and items!\nFlatscreen throwing now included!",
 	"authors": [
 		"Halfstorm"
 	],

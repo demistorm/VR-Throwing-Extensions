@@ -12,12 +12,11 @@ logoFile = "vte-static-logo.png"
 authors = "Halfstorm"
 description = '''
 Allows VR players to physically throw weapons and items!
+Flatscreen throwing now included!
 
 Support me on Ko-Fi: https://ko-fi.com/hstorm
 
 Discord: https://discord.gg/7uttzPbTGq
-
-Requires Vivecraft mod.
 '''
 
 [[dependencies.vr_throwing_extensions]]

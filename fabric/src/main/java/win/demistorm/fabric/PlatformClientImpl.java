@@ -4,7 +4,12 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+//? if <26.4 {
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+//?} else {
+/*import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.client.renderer.entity.EntityRenderers;
+*///?}
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
@@ -54,11 +59,19 @@ public class PlatformClientImpl implements ClientModInitializer {
         // Set up input cancellation
         registerClientInputEventHandlers();
 
+        //? if >=26.4 {
+        /*// Register projectile renderer
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, VRThrowingExtensions.THROWN_ITEM_TYPE, ThrownItemRenderer::new);
+
+        // Register thrown primed TNT renderer
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, VRThrowingExtensions.THROWN_TNT_TYPE, ThrownTNTRenderer::new);
+        *///?} else {
         // Register projectile renderer
         EntityRendererRegistry.register(VRThrowingExtensions.THROWN_ITEM_TYPE, ThrownItemRenderer::new);
 
         // Register thrown primed TNT renderer
         EntityRendererRegistry.register(VRThrowingExtensions.THROWN_TNT_TYPE, ThrownTNTRenderer::new);
+        //?}
 
         // Handle join events (start config send timer)
         ClientPlayConnectionEvents.JOIN.register((handler, client, sender) -> {
