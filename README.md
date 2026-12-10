@@ -2,16 +2,21 @@
 
 ---
 
-Minecraft mod allowing Vivecraft players to throw and catch any item!
+Minecraft mod allowing Vivecraft/Visor VR players to throw and catch any item!
+Flatscreen throwing now included!
 Available on [CurseForge](https://www.curseforge.com/minecraft/mc-mods/vr-throwing-extensions) and [Modrinth](https://modrinth.com/mod/vr-throwing-extensions).
+
+Also [Wiki](https://github.com/demistorm/VR-Throwing-Extensions/wiki) for information. It tells you everythinnggg. 
 
 ---
 
 #### How to Use:
-Simply hold the attack/destroy keybind, make a throwing motion, and release!
+(VR) Simply hold the attack/destroy keybind, make a throwing motion, and release!
 Hold the place/use keybind at the same time to throw the whole stack.
 
-To catch a thrown item, reach towards it with an empty hand and simply hold the attack/destroy keybind. Like an opposite throw!
+(VR) To catch a thrown item, reach towards it with an empty hand and simply hold the attack/destroy keybind. Like an opposite throw!
+
+(Flatscreen) Hold the drop key (default "Q"), make an arc with the mouse, and release! The charge meter will turn white when the throw has enough force to throw. To **catch**, hold the drop key with an empty hotbar slot and viola!
 
 There are multiple weapon effects, **boomerang**, **embedding**, and **off**. The boomerang effect will have weapons/tools arc back (default). Embedding will embed any weapon or tool into the entity and apply a bleeding effect doing 1 damage every 1.5 seconds. Great against creepers! Off will simply make the weapon drop on impact, similarly to throwing a regular item like dirt. 
 
@@ -27,8 +32,16 @@ The serverside configuration is authoritative. Whatever you set there will be wh
 See the wiki for all settings and more info: [VTE Wiki - Server Owners](https://github.com/demistorm/VR-Throwing-Extensions/wiki/Server-Owners)
 
 ---
+#### Requirements:
+*Vivecraft: Vivecraft Mod 1.3.3+ required.*
 
-*Requires Vivecraft Mod 1.3.3+. Mod Menu recommended to change clientside settings on Fabric.*
+*Visor: Compiled for Visor 0.6.1 (api may break in future, please make an issue on github or mention something in Discord if you have issues).*
+
+Mod Menu recommended to change clientside settings on Fabric.
+
+---
+#### Credits:
+I also just wanted to give a quick thanks to all that have supported me on Ko-fi and the awesome members testing new updates and giving feedback in [Discord](https://discord.gg/7uttzPbTGq)!
 
 ---
 
