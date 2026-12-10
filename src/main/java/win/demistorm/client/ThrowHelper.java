@@ -3,6 +3,7 @@ package win.demistorm.client;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.FishingRodItem;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 //? if >=26.3
@@ -66,6 +67,7 @@ public class ThrowHelper {
     private static final double strongVelThreshold = 0.30;      // Vel around this will be considered "strong"
     private static final double weakMultiplier = 3.5;           // Multiplier for weak throws
     private static final double strongMultiplier = 8.0;         // Multiplier for strong throws
+    private static final double fishingRodVelocityBoost = 1.3;
 
     // Catching tunables
     static final double catchMaxDistance        = 3.0;          // Max distance to start catching (in blocks)
@@ -192,6 +194,10 @@ public class ThrowHelper {
         return weakMultiplier + t * (strongMultiplier - weakMultiplier);
     }
 
+    public static Vec3 boostedLaunchVelocity(ItemStack held, Vec3 velocity) {
+        return held.getItem() instanceof FishingRodItem ? velocity.scale(fishingRodVelocityBoost) : velocity;
+    }
+
     // Process throwing logic for a specific hand
     private static void processThrowHand(LocalPlayer player, boolean throwPressed, boolean throwStackPressed, InteractionHand hand) {
         boolean active = (hand == InteractionHand.MAIN_HAND) ? activeMain : activeOff;
@@ -296,6 +302,7 @@ public class ThrowHelper {
                                 // Thrower motion adds to the throw like vanilla projectiles
                                 Vec3 known = throwerMotion(player);
                                 launchVel = launchVel.add(known);
+                                launchVel = boostedLaunchVelocity(player.getItemInHand(hand), launchVel);
                                 Vec3 assistedVel = AimHelper.applyAimAssist(player, origin, launchVel);
 
                                 // InteractionHand rotation (world space)

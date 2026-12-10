@@ -199,6 +199,7 @@ public class PancakeHandler {
         // Thrower motion carries into the throw
         Vec3 known = ThrowHelper.throwerMotion(player);
         velocity = velocity.add(known);
+        velocity = ThrowHelper.boostedLaunchVelocity(player.getMainHandItem(), velocity);
         Vec3 origin = player.getEyePosition().add(dir.scale(originForwardOffset));
         Vec3 assisted = AimHelper.applyAimAssist(player, origin, velocity);
 

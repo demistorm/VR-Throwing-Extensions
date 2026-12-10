@@ -5,6 +5,7 @@
 - Fixed projectile spawning behind player when moving forward (this affects accuracy of projectile spawning for all directions, but it is most noticeable going forward)
 - Fixed immersive blocks not registering in immersiveMC when placed via throw
 - **26.4** support :D
+- Increase fishing pole casting strength by 30%
 
 ### Version 1.4.2
 - Added Thrown Item Damage option to Extras screen (cycles through options ON/WEAPONS_ONLY/MOBS_ONLY 
