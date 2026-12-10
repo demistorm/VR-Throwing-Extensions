@@ -5,8 +5,8 @@
 plugins {
     id "dev.kikugie.stonecutter"
     // Both plugin ids share the same underlying artifact, each era applies the matching one
-    id "dev.architectury.loom" version "1.17.493" apply false
-    id "dev.architectury.loom-no-remap" version "1.17.493" apply false
+    id "dev.architectury.loom" version "1.17.495" apply false
+    id "dev.architectury.loom-no-remap" version "1.17.495" apply false
     id "architectury-plugin" version "3.5-SNAPSHOT" apply false
     id "com.gradleup.shadow" version "9.4.3" apply false
 }
