@@ -58,6 +58,7 @@ public final class ProjectileEffect {
         public List<String> projectile_items = List.of(
             // Tridents not present, their charging function does not work with the throwable projectiles system
             "minecraft:snowball",
+            "minecraft:ice_ball",
             "minecraft:egg",
             "minecraft:blue_egg",
             "minecraft:brown_egg",

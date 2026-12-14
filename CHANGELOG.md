@@ -5,6 +5,7 @@
 - Fixed projectile spawning behind player when moving forward (this affects accuracy of projectile spawning for all directions, but it is most noticeable going forward)
 - Fixed immersive blocks not registering in immersiveMC when placed via throw
 - **26.4** support :D
+- Added ice balls (26.4) to default throwable projectiles list (may need to manually add if you are copying old configs to 26.4)
 - Increase fishing pole casting strength by 30%
 
 ### Version 1.4.2
