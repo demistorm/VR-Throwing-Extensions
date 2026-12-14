@@ -110,6 +110,10 @@ public class ThrowableItemsScreen extends Screen {
         // Create scrollable item list (two columns) - starts below the controls
         int listBottom = height - bottomMargin;
         itemList = new ItemListWidget(client, width, height, listTopY, listBottom);
+        //? if <=1.20.1
+        //itemList.setRenderBackground(false);
+        //? if <=1.20.1
+        //itemList.setRenderTopAndBottom(false);
         itemList.updateEntries();
         addWidget(itemList);
 
@@ -224,6 +228,15 @@ public class ThrowableItemsScreen extends Screen {
             //? else
             super(client, width, bottom - y, y, 20);
         }
+
+        //? if <=1.20.1 {
+        /*@Override
+        protected void renderBackground(GuiGraphics context) {
+            context.fillGradient(x0, y0, x1, y1, 0x70000000, 0x70000000);
+            context.fillGradient(x0, y0 - 2, x1, y0, 0x33FFFFFF, 0xBF000000);
+            context.fillGradient(x0, y1, x1, y1 + 2, 0xBF000000, 0x33FFFFFF);
+        }
+        *///?}
 
         public void updateEntries() {
             clearEntries();
