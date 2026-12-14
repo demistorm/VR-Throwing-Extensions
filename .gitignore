@@ -32,7 +32,6 @@ neoforge/run/
 api_keys.txt
 .api_keys.txt.kate-swp
 .architectury-transformer
-devTest/
 
 # Loom specific
 .loom-cache/
