@@ -12,6 +12,7 @@ import java.nio.file.Path;
 public final class ClientOnlyConfig {
 
     public static final class Data {
+        public boolean throwingEnabled = true; // Throwing on by default
         public boolean bloodEffect = true; // Blood particles on by default
         public boolean showPancakeCharge = true; // Charge line on by default
     }
@@ -25,8 +26,10 @@ public final class ClientOnlyConfig {
     public static void loadOrCreate() {
         Data d = read();
         write(d);
+        ACTIVE.throwingEnabled = d.throwingEnabled;
         ACTIVE.bloodEffect = d.bloodEffect;
         ACTIVE.showPancakeCharge = d.showPancakeCharge;
+        VRThrowingExtensions.log.info("[Config] Throwing setting loaded: {}", ACTIVE.throwingEnabled ? "ENABLED" : "DISABLED");
         VRThrowingExtensions.log.info("[Config] Blood effect setting loaded: {}", ACTIVE.bloodEffect ? "ENABLED" : "DISABLED");
     }
 

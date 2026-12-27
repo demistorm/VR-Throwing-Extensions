@@ -20,9 +20,11 @@ public final class ConfigScreen {
     public static class SimpleToggleScreen extends Screen {
         private final Screen parent;
         private final Minecraft client = Minecraft.getInstance();
+        private boolean throwingEnabledValue = ClientOnlyConfig.ACTIVE.throwingEnabled;
         private WeaponEffectType weaponEffectValue = ConfigHelper.CLIENT.weaponEffect;
         private ThrownItemDamage thrownItemDamageValue = ConfigHelper.CLIENT.thrownItemDamage;
         private boolean aimAssistValue = ConfigHelper.CLIENT.aimAssist;
+        private Button throwingButton;
         private Button weaponEffectButton;
         private Button thrownItemDamageButton;
         private Button aimAssistButton;
@@ -45,6 +47,7 @@ public final class ConfigScreen {
                                     Component.literal("Reset"),
                                     btn -> {
                                         // Reset all config values to defaults
+                                        throwingEnabledValue = true;
                                         weaponEffectValue = WeaponEffectType.BOOMERANG;
                                         thrownItemDamageValue = ThrownItemDamage.ON;
                                         aimAssistValue = true;
@@ -64,13 +67,18 @@ public final class ConfigScreen {
                                         ConfigHelper.write(ConfigHelper.CLIENT);
 
                                         // Reset ClientOnlyConfig to defaults
+                                        ClientOnlyConfig.ACTIVE.throwingEnabled = true;
                                         ClientOnlyConfig.ACTIVE.bloodEffect = true;
+                                        ClientOnlyConfig.ACTIVE.showPancakeCharge = true;
                                         ClientOnlyConfig.write(ClientOnlyConfig.ACTIVE);
 
                                         // Reset projectile items to defaults
                                         ProjectileEffect.resetProjectileItems();
 
                                         // Update button messages immediately
+                                        if (throwingButton != null) {
+                                            throwingButton.setMessage(Component.literal("Throwing: " + (throwingEnabledValue ? "ON" : "OFF")));
+                                        }
                                         if (weaponEffectButton != null) {
                                             weaponEffectButton.setMessage(Component.literal("Weapon Effect: " + weaponEffectValue.name()));
                                         }
@@ -85,6 +93,19 @@ public final class ConfigScreen {
                             .tooltip(Tooltip.create(Component.literal("Reset all settings to default")))
                             .build());
 
+            // Throwing toggle
+            throwingButton = Button.builder(
+                            Component.literal("Throwing: " + (throwingEnabledValue ? "ON" : "OFF")),
+                            btn -> {
+                                throwingEnabledValue = !throwingEnabledValue;
+                                btn.setMessage(Component.literal(
+                                        "Throwing: " + (throwingEnabledValue ? "ON" : "OFF")));
+                            })
+                    .bounds(width / 2 - 80, height / 6 - 10, 160, 20)
+                    .tooltip(Tooltip.create(Component.literal("Enable/disable VR and flatscreen throwing/catching")))
+                    .build();
+            addRenderableWidget(throwingButton);
+
             // Weapon effect button
             weaponEffectButton = Button.builder(
                                     Component.literal("Weapon Effect: " + weaponEffectValue.name()),
@@ -97,7 +118,7 @@ public final class ConfigScreen {
                                         };
                                         btn.setMessage(Component.literal("Weapon Effect: " + weaponEffectValue.name()));
                                     })
-                            .bounds(width / 2 - 80, height / 6 - 10, 160, 20)
+                            .bounds(width / 2 - 80, height / 6 + 11, 160, 20)
                             .tooltip(Tooltip.create(Component.literal(
                                     """
                                             OFF: Weapons drop normally
@@ -118,7 +139,7 @@ public final class ConfigScreen {
                                         };
                                         btn.setMessage(Component.literal("Thrown Item Damage: " + thrownItemDamageValue.name()));
                                     })
-                            .bounds(width / 2 - 80, height / 6 + 11, 160, 20)
+                            .bounds(width / 2 - 80, height / 6 + 32, 160, 20)
                             .tooltip(Tooltip.create(Component.literal(
                                     """
                                             ON: All thrown items deal damage
@@ -135,7 +156,7 @@ public final class ConfigScreen {
                                         btn.setMessage(Component.literal(
                                                 "Aim Assist: " + (aimAssistValue ? "ON" : "OFF")));
                                     })
-                            .bounds(width / 2 - 80, height / 6 + 32, 160, 20)
+                            .bounds(width / 2 - 80, height / 6 + 53, 160, 20)
                             .tooltip(Tooltip.create(Component.literal("Helps aim at nearby targets")))
                             .build();
             addRenderableWidget(aimAssistButton);
@@ -145,7 +166,7 @@ public final class ConfigScreen {
                     Button.builder(
                                     Component.literal("Throwable Projectiles..."),
                                     btn -> client.setScreen(new ThrowableItemsScreen(this)))
-                            .bounds(width / 2 - 80, height / 6 + 53, 160, 20)
+                            .bounds(width / 2 - 80, height / 6 + 74, 160, 20)
                             .tooltip(Tooltip.create(Component.literal("Toggle and manage vanilla and modded items to be thrown immersively")))
                             .build());
 
@@ -154,7 +175,7 @@ public final class ConfigScreen {
                     Button.builder(
                                     Component.literal("Extras..."),
                                     btn -> client.setScreen(new ExtrasScreen.ExtrasToggleScreen(this)))
-                            .bounds(width / 2 - 80, height / 6 + 74, 160, 20)
+                            .bounds(width / 2 - 80, height / 6 + 95, 160, 20)
                             .tooltip(Tooltip.create(Component.literal("More features and settings")))
                             .build());
 
@@ -162,6 +183,9 @@ public final class ConfigScreen {
             addRenderableWidget(
                     Button.builder(Component.literal("Done"),
                                     btn -> {
+                                        ClientOnlyConfig.ACTIVE.throwingEnabled = throwingEnabledValue;
+                                        ClientOnlyConfig.write(ClientOnlyConfig.ACTIVE);
+
                                         ConfigHelper.CLIENT.weaponEffect = weaponEffectValue;
                                         ConfigHelper.CLIENT.thrownItemDamage = thrownItemDamageValue;
                                         ConfigHelper.CLIENT.aimAssist = aimAssistValue;

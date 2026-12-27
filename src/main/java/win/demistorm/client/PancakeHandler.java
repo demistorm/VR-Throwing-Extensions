@@ -13,6 +13,7 @@ import org.joml.Vector3f;
 import win.demistorm.ModCompat;
 import win.demistorm.ThrownProjectileEntity;
 import win.demistorm.VRThrowingExtensions;
+import win.demistorm.client.config.ClientOnlyConfig;
 //? if <1.21.11
 //import net.minecraft.client.gui.screens.Screen;
 //? if >=26.3
@@ -58,7 +59,7 @@ public class PancakeHandler {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || mc.screen != null || player.isSpectator()) return;
-        if (VRAbstraction.isVRActive()) return;
+        if (VRAbstraction.isVRActive() || !ClientOnlyConfig.ACTIVE.throwingEnabled) return;
 
         boolean engage;
         if (mode != Mode.NONE) {
@@ -82,8 +83,8 @@ public class PancakeHandler {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
 
-        // Disable in VR
-        if (player == null || VRAbstraction.isVRActive()) {
+        // Disable in VR and when throwing is off
+        if (player == null || VRAbstraction.isVRActive() || !ClientOnlyConfig.ACTIVE.throwingEnabled) {
             if (mode != Mode.NONE) resetState();
             ctrlTicksAgo = stackCtrlWindowTicks;
             return;

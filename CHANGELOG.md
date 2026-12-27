@@ -1,3 +1,6 @@
+### Version 1.5.1
+- Added realtime toggle to main config screen to enable/disable throwing
+
 ## Version 1.5.0
 - **Visor** support! All features including offhand throwing are supported
 - Added flatscreen throwing (hold q key and release!). Will be refined more in a future update but should be fun :D

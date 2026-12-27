@@ -16,6 +16,7 @@ import win.demistorm.ConfigHelper;
 import win.demistorm.ModCompat;
 import win.demistorm.ThrownProjectileEntity;
 import win.demistorm.VRThrowingExtensions;
+import win.demistorm.client.config.ClientOnlyConfig;
 
 import java.util.Comparator;
 import static win.demistorm.VRThrowingExtensions.log;
@@ -84,6 +85,16 @@ public class ThrowHelper {
     // Main throwing mechanic (runs every VR tick)
     public static void processTick(LocalPlayer player) {
         if (player == null || !VRAbstraction.isVRPlayer(player)) return;
+
+        // Throwing switched off (releases any hold or catch)
+        if (!ClientOnlyConfig.ACTIVE.throwingEnabled) {
+            cancelCatchMain();
+            cancelCatchOff();
+            resetMain();
+            resetOff();
+            ThrowCancels.setVr(false, false);
+            return;
+        }
 
         sampleThrowerMotion(player);
 
