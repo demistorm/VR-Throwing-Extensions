@@ -19,6 +19,8 @@ pluginManagement {
             name = 'NeoForge'
             url = 'https://maven.neoforged.net/releases/'
         }
+        mavenCentral()
+        gradlePluginPortal()
         maven {
             name = 'Stonecutter'
             url = 'https://maven.kikugie.dev/releases'
@@ -27,8 +29,6 @@ pluginManagement {
             name = 'StonecutterSnapshots'
             url = 'https://maven.kikugie.dev/snapshots'
         }
-        mavenCentral()
-        gradlePluginPortal()
     }
 }
 
